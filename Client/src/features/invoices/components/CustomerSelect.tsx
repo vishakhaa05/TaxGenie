@@ -121,9 +121,10 @@ export const CustomerSelect: React.FC<CustomerSelectProps> = ({
       setCreating(true);
       const res = await createCustomer(newCust);
       if (res.success && res.data) {
+        const created = res.data;
         toast.success(t("invoices.customerCreated", "Customer added successfully"));
-        setCustomers((prev) => [res.data, ...prev]);
-        handleSelectCustomer(res.data);
+        setCustomers((prev) => [created, ...prev]);
+        handleSelectCustomer(created);
         setShowAddModal(false);
         setNewCust({
           name: "",

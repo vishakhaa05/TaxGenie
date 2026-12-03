@@ -132,8 +132,9 @@ export const CustomersPage: React.FC = () => {
         const id = editingCustomer._id || editingCustomer.id!;
         const res = await updateCustomer(id, form);
         if (res.success && res.data) {
+          const updated = res.data;
           toast.success(t("invoices.customerUpdated", "Customer updated successfully"));
-          setCustomers((prev) => prev.map((c) => ((c._id || c.id) === id ? res.data : c)));
+          setCustomers((prev) => prev.map((c) => ((c._id || c.id) === id ? updated : c)));
           setShowModal(false);
         } else {
           toast.error(res.error || t("invoices.failedToUpdateCustomer", "Failed to update customer"));
@@ -141,8 +142,9 @@ export const CustomersPage: React.FC = () => {
       } else {
         const res = await createCustomer(form);
         if (res.success && res.data) {
+          const created = res.data;
           toast.success(t("invoices.customerCreated", "Customer added successfully"));
-          setCustomers((prev) => [res.data, ...prev]);
+          setCustomers((prev) => [created, ...prev]);
           setShowModal(false);
         } else {
           toast.error(res.error || t("invoices.failedToCreateCustomer", "Failed to create customer"));

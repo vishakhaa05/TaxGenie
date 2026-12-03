@@ -43,13 +43,14 @@ export const BusinessProfilePage: React.FC = () => {
       setLoading(true);
       const res = await getBusinessProfile();
       if (res.success && res.data) {
+        const d = res.data;
         setProfile((prev) => ({
           ...prev,
-          ...res.data,
-          invoicePrefix: res.data.invoicePrefix || "INV",
-          numberPadding: res.data.numberPadding || 4,
-          resetEachFinancialYear: res.data.resetEachFinancialYear ?? true,
-          defaultPaymentTermsDays: res.data.defaultPaymentTermsDays ?? 15,
+          ...d,
+          invoicePrefix: d.invoicePrefix || "INV",
+          numberPadding: d.numberPadding || 4,
+          resetEachFinancialYear: d.resetEachFinancialYear ?? true,
+          defaultPaymentTermsDays: d.defaultPaymentTermsDays ?? 15,
         }));
       }
     } catch {

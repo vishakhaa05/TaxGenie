@@ -1,4 +1,4 @@
-import { apiClient } from "@/app/api-client";
+import { apiFetch } from "@/auth/api";
 import {
   BusinessProfile,
   Customer,
@@ -7,6 +7,47 @@ import {
   InvoiceStatus,
   MonthlySummaryRow,
 } from "./types";
+
+const apiClient = {
+  get: async <T>(path: string, options?: { params?: Record<string, any> }): Promise<{ data: T }> => {
+    let url = path;
+    if (options?.params) {
+      const q = new URLSearchParams();
+      Object.entries(options.params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") q.append(k, String(v));
+      });
+      const qs = q.toString();
+      if (qs) url += (url.includes("?") ? "&" : "?") + qs;
+    }
+    const res = await apiFetch<any>(url, { method: "GET" });
+    return { data: res as unknown as T };
+  },
+  post: async <T>(path: string, body?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
+    const res = await apiFetch<any>(path, {
+      method: "POST",
+      body: body ? JSON.stringify(body) : undefined,
+      signal: options?.signal,
+    });
+    return { data: res as unknown as T };
+  },
+  put: async <T>(path: string, body?: any): Promise<{ data: T }> => {
+    const res = await apiFetch<any>(path, {
+      method: "PUT",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { data: res as unknown as T };
+  },
+  patch: async <T>(path: string, body?: any): Promise<{ data: T }> => {
+    const res = await apiFetch<any>(path, {
+      method: "PATCH",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { data: res as unknown as T };
+  },
+  delete: async (path: string): Promise<void> => {
+    await apiFetch<any>(path, { method: "DELETE" });
+  },
+};
 
 const BASE_API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 

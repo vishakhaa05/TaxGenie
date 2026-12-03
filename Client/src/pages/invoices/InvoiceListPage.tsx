@@ -139,8 +139,9 @@ export const InvoiceListPage: React.FC = () => {
       setActionLoading(true);
       const res = await markInvoicePaid(inv._id || inv.id!);
       if (res.success && res.data) {
+        const updated = res.data;
         toast.success(t("invoices.markedPaidSuccess", "Invoice marked as paid"));
-        setInvoices((prev) => prev.map((item) => ((item._id || item.id) === (inv._id || inv.id) ? res.data : item)));
+        setInvoices((prev) => prev.map((item) => ((item._id || item.id) === (inv._id || inv.id) ? updated : item)));
       }
     } catch {
       toast.error("Failed to mark invoice as paid");
@@ -154,8 +155,9 @@ export const InvoiceListPage: React.FC = () => {
       setActionLoading(true);
       const res = await markInvoiceUnpaid(inv._id || inv.id!);
       if (res.success && res.data) {
+        const updated = res.data;
         toast.success(t("invoices.markedUnpaidSuccess", "Status reverted to issued"));
-        setInvoices((prev) => prev.map((item) => ((item._id || item.id) === (inv._id || inv.id) ? res.data : item)));
+        setInvoices((prev) => prev.map((item) => ((item._id || item.id) === (inv._id || inv.id) ? updated : item)));
       }
     } catch {
       toast.error("Failed to update status");
@@ -170,9 +172,10 @@ export const InvoiceListPage: React.FC = () => {
       setActionLoading(true);
       const res = await cancelInvoice(cancelCandidate._id || cancelCandidate.id!);
       if (res.success && res.data) {
+        const updated = res.data;
         toast.success(t("invoices.invoiceCancelledSuccess", "Invoice cancelled"));
         setInvoices((prev) =>
-          prev.map((item) => ((item._id || item.id) === (cancelCandidate._id || cancelCandidate.id) ? res.data : item))
+          prev.map((item) => ((item._id || item.id) === (cancelCandidate._id || cancelCandidate.id) ? updated : item))
         );
         setCancelCandidate(null);
       }

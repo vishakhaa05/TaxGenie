@@ -237,7 +237,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onToggleSidebar }) => {
                 </Link>
                 <Link
                   to="/register"
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/30 transition-all hover:shadow-md cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#0B3B2C] hover:bg-[#07261C] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#07261C] shadow-sm transition-all hover:shadow-md cursor-pointer"
                 >
                   {t("auth.signUp", "Sign Up")}
                 </Link>

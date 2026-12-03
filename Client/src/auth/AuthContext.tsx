@@ -277,9 +277,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async () => {
     try {
       const me = await getMeApi();
-      if (me) {
-        setUser(me);
-        dispatch(updateCredentials({ user: me }));
+      if (me?.data?.user) {
+        setUser(me.data.user);
+        dispatch(updateCredentials({ user: me.data.user }));
       }
     } catch {
       // ignore

@@ -29,10 +29,24 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
   }, []);
 
   const isNew = result.regime === "new";
-  const title = isNew ? "New regime" : "Old regime";
+  const title = isNew
+    ? t("incomeTax.result.newRegimeTitle", "New Tax Regime (Section 115BAC)")
+    : t("incomeTax.result.oldRegimeTitle", "Old Tax Regime");
 
-  // Compute monthly equivalent
-  const taxPerMonth = Math.round(result.totalTax / 12);
+  // Safeguard against variations in property names between mock data & engine
+  const effectiveRate = Number(
+    (result as any).effectiveRatePercent ?? (result as any).effectiveRate ?? 0
+  );
+  const monthlyTax = Number(
+    (result as any).monthlyTax ?? Math.round((result.totalTax || 0) / 12)
+  );
+  const rebate = Number(
+    (result as any).rebateApplied ?? (result as any).rebate87A ?? 0
+  );
+  const totalDeductions = Object.values(result.deductionsApplied || {}).reduce(
+    (a, b) => a + (typeof b === "number" ? b : 0),
+    0
+  );
 
   return (
     <div
@@ -55,11 +69,13 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
                 : "bg-white/80 dark:bg-black/30 text-current border border-current/20"
             )}
           >
-            {isRecommended ? "Recommended ✓" : "Alternative Option"}
+            {isRecommended
+              ? t("incomeTax.result.recommendedBadge", "Recommended ✓")
+              : t("incomeTax.result.alternativeBadge", "Alternative Option")}
           </span>
 
           <span className="text-[11px] font-semibold opacity-75">
-            {isNew ? "FY 2026-27 (New Rules)" : "Old Tax Regime"}
+            {isNew ? "FY 2026-27 (New Rules)" : "Chapter VI-A (Existing)"}
           </span>
         </div>
 
@@ -69,6 +85,9 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
 
         {/* Large Bold Total Tax */}
         <div className="my-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 block mb-0.5">
+            {t("incomeTax.result.totalTaxLabel", "Total Tax Payable")}
+          </span>
           <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums">
             {prefersReducedMotion ? (
               formatINR(result.totalTax, { prefixSymbol: true })
@@ -85,7 +104,7 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
             )}
           </div>
           <span className="text-xs font-bold opacity-80 mt-1 block">
-            {result.effectiveRate.toFixed(1)}% of your income
+            {effectiveRate.toFixed(1)}% of your income
           </span>
         </div>
 
@@ -95,6 +114,16 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
             <span>Taxable income</span>
             <span className="font-bold">{formatINR(result.taxableIncome, { prefixSymbol: true })}</span>
           </div>
+
+          {!isNew && totalDeductions > 0 && (
+            <div className="flex justify-between items-center opacity-90">
+              <span>{t("incomeTax.result.chapterVIA", "Chapter VI-A Deductions")}</span>
+              <span className="font-bold">
+                -{formatINR(totalDeductions, { prefixSymbol: true })}
+              </span>
+            </div>
+          )}
+
           <div className="flex justify-between items-center opacity-90">
             <span>Tax before rebate</span>
             <span className="font-bold">{formatINR(result.taxBeforeRebate, { prefixSymbol: true })}</span>
@@ -102,7 +131,7 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
           <div className="flex justify-between items-center opacity-90">
             <span>Rebate (u/s 87A)</span>
             <span className="font-bold">
-              {result.rebate87A > 0 ? `-${formatINR(result.rebate87A, { prefixSymbol: true })}` : "₹0"}
+              {rebate > 0 ? `-${formatINR(rebate, { prefixSymbol: true })}` : "₹0"}
             </span>
           </div>
           <div className="flex justify-between items-center opacity-90">
@@ -111,11 +140,11 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
           </div>
           <div className="flex justify-between items-center opacity-90">
             <span>Effective rate</span>
-            <span className="font-bold">{result.effectiveRate.toFixed(1)}%</span>
+            <span className="font-bold">{effectiveRate.toFixed(1)}%</span>
           </div>
           <div className="flex justify-between items-center opacity-90 pt-1 border-t border-current/10 font-bold">
             <span>Tax per month</span>
-            <span>{formatINR(taxPerMonth, { prefixSymbol: true })}</span>
+            <span>{formatINR(monthlyTax, { prefixSymbol: true })}</span>
           </div>
         </div>
       </div>

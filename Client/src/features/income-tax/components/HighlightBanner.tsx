@@ -41,15 +41,23 @@ export const HighlightBanner: React.FC<HighlightBannerProps> = ({ comparison, on
         <div className="text-3xl sm:text-5xl font-black tracking-tight text-white">
           {bothZero ? "₹0 Tax to Pay" : formattedSavings}
         </div>
-        <p className="text-xs sm:text-sm text-emerald-100/90 font-medium">
+        <h2 className="text-xs sm:text-sm text-emerald-100/90 font-bold mt-1">
           {bothZero
-            ? "Your taxable income is fully covered by standard deductions and Section 87A rebate."
+            ? t("incomeTax.result.noTaxTitle", "Zero Tax to Pay Under Either Regime! 🎉")
             : isNewBetter
-            ? "The New regime saves you more tax this year"
+            ? t("incomeTax.result.saveWithNew", {
+                savings: formattedSavings,
+                defaultValue: `You save ${formattedSavings} with the New Regime`,
+              })
             : isOldBetter
-            ? "The Old regime saves you more tax due to your claimed deductions"
-            : "Both regimes result in the exact same tax liability"}
-        </p>
+            ? t("incomeTax.result.saveWithOld", {
+                savings: formattedSavings,
+                defaultValue: `You save ${formattedSavings} with the Old Regime`,
+              })
+            : t("incomeTax.result.bothSame", {
+                defaultValue: "Both regimes result in the exact same tax liability",
+              })}
+        </h2>
       </div>
 
       <div className="shrink-0 self-start sm:self-auto">
