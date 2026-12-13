@@ -3,38 +3,49 @@
  * Designed for strict TypeScript compliance and pure deterministic calculations.
  */
 
+import type { GstRulesConfig } from "../gst/types";
+
 export type AgeGroup = "below60" | "senior" | "superSenior";
+export type ResidentialStatus = "resident" | "rnor" | "nonResident";
 
 export interface TaxSlabRule {
-  upTo: number | null; // null represents infinity / above the slab threshold
-  rate: number; // Slab tax rate as percentage (e.g. 0, 5, 10, 15, 20, 25, 30)
+  upTo: number | null;
+  rate: number;
+}
+
+export interface SurchargeBracket {
+  threshold: number;
+  rate: number;
 }
 
 export interface HraRules {
-  metroPercent: number; // e.g. 50
-  nonMetroPercent: number; // e.g. 40
-  rentMinusBasicPercent: number; // e.g. 10
+  metroPercent: number;
+  nonMetroPercent: number;
+  rentMinusBasicPercent: number;
 }
 
 export interface DeductionLimits {
-  sec80C: number; // e.g. 150000
-  sec80CCD1B: number; // e.g. 50000
+  sec80C: number;
+  sec80CCD1B: number;
   sec80D_selfFamily: {
-    normal: number; // e.g. 25000
-    senior: number; // e.g. 50000 (TODO verify)
+    normal: number;
+    senior: number;
   };
   sec80D_parents: {
-    normal: number; // e.g. 25000
-    senior: number; // e.g. 50000 (TODO verify)
+    normal: number;
+    senior: number;
   };
-  homeLoanInterestSelfOccupied: number; // e.g. 200000
+  homeLoanInterestSelfOccupied: number;
+  sec80TTA?: number | undefined;
+  sec80TTB?: number | undefined;
 }
 
 export interface NewRegimeRules {
   slabs: TaxSlabRule[];
-  standardDeduction: number; // e.g. 75000
+  standardDeduction: number;
+  employerNpsPercentCap?: number | undefined;
   rebate: {
-    incomeLimit: number; // e.g. 1200000
+    incomeLimit: number;
     maxRebate: number | "equal to tax payable up to the limit";
     marginalRelief: boolean;
   };
@@ -43,51 +54,89 @@ export interface NewRegimeRules {
 export interface OldRegimeRules {
   slabsByAge: {
     below60: TaxSlabRule[];
-    senior: TaxSlabRule[]; // 60 to below 80 (TODO verify on incometax.gov.in)
-    superSenior: TaxSlabRule[]; // 80 and above (TODO verify on incometax.gov.in)
+    senior: TaxSlabRule[];
+    superSenior: TaxSlabRule[];
   };
-  standardDeduction: number; // e.g. 50000
+  standardDeduction: number;
+  employerNpsPercentCap?: number | undefined;
   rebate: {
-    incomeLimit: number; // e.g. 500000
-    maxRebate: number; // e.g. 12500 (TODO verify on incometax.gov.in)
+    incomeLimit: number;
+    maxRebate: number;
   };
   deductionLimits: DeductionLimits;
   hra: HraRules;
 }
-import type { GstRulesConfig } from "../gst/types";
+
+export interface SpecialRatesConfig {
+  stcg111ARate: number;
+  ltcg112ARate: number;
+  ltcg112AExemption: number;
+}
 
 export interface TaxYearRules {
-  taxYear: string; // e.g. "2026-27"
-  cess: number; // Health & Education Cess percentage (e.g. 4)
-  roundingToNearestTen?: boolean | undefined; // Flag to round taxable income & tax to nearest Rs 10 (defaults to false, TODO: verify on incometax.gov.in)
+  taxYear: string;
+  financialYear?: string | undefined;
+  assessmentYear?: string | undefined;
+  effectiveDate?: string | undefined;
+  sourceReference?: string | undefined;
+  lastVerifiedDate?: string | undefined;
+  cess: number;
+  roundingToNearestTen?: boolean | undefined;
   newRegime: NewRegimeRules;
   oldRegime: OldRegimeRules;
   gst?: GstRulesConfig | undefined;
-  surcharge?: null | { threshold: number; rate: number }[] | undefined; // NOT implemented in v1. Engine emits warning above 50L.
+  surcharge?: null | SurchargeBracket[] | undefined;
+  surchargeSlabs?: {
+    newRegime: SurchargeBracket[];
+    oldRegime: SurchargeBracket[];
+  } | undefined;
+  specialRates?: SpecialRatesConfig | undefined;
 }
 
 export interface HraInput {
-  basicSalary: number; // whole rupees
-  hraReceived: number; // whole rupees
-  rentPaid: number; // whole rupees
+  basicSalary: number;
+  hraReceived: number;
+  rentPaid: number;
   isMetro: boolean;
+}
+
+export interface IncomeHeadsInput {
+  salary?: number | undefined;
+  houseProperty?: number | undefined;
+  business?: number | undefined;
+  professional?: number | undefined;
+  capitalGainsStcg?: number | undefined;
+  capitalGainsLtcg?: number | undefined;
+  interest?: number | undefined;
+  dividend?: number | undefined;
+  other?: number | undefined;
+  foreign?: number | undefined;
 }
 
 export interface TaxDeductionsInput {
   sec80C?: number | undefined;
   sec80CCD1B?: number | undefined;
+  sec80CCD2?: number | undefined;
   sec80D_selfFamily?: number | undefined;
   sec80D_parents?: number | undefined;
   parentsAreSenior?: boolean | undefined;
   homeLoanInterest?: number | undefined;
+  sec80E?: number | undefined;
+  sec80G?: number | undefined;
+  sec80TTA_TTB?: number | undefined;
   hra?: HraInput | undefined;
 }
 
 export interface TaxInput {
   ageGroup: AgeGroup;
-  salaryIncome: number; // annual, whole rupees
-  otherIncome?: number | undefined; // interest, dividends, etc. (whole rupees, default 0)
+  residentialStatus?: ResidentialStatus | undefined;
+  salaryIncome: number;
+  otherIncome?: number | undefined;
+  incomeHeads?: IncomeHeadsInput | undefined;
   deductions?: TaxDeductionsInput | undefined;
+  tdsPaid?: number | undefined;
+  advanceTaxPaid?: number | undefined;
+  includeSurcharge?: boolean | undefined;
   taxYear: string;
 }
 
@@ -126,11 +175,17 @@ export interface RegimeResult {
   taxableIncome: number;
   slabBreakdown: SlabBreakdownItem[];
   taxBeforeRebate: number;
+  specialRateTax?: number | undefined;
   rebateApplied: number;
   marginalReliefApplied: number;
   taxAfterRebate: number;
+  surcharge?: number | undefined;
   cess: number;
   totalTax: number;
+  tdsPaid?: number | undefined;
+  advanceTaxPaid?: number | undefined;
+  netTaxPayable?: number | undefined;
+  refundDue?: number | undefined;
   effectiveRatePercent: number;
   monthlyTax: number;
   steps: TaxStep[];

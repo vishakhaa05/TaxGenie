@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --files index.ts",
-    "build": "tsc",
+    "build": "tsc && node -e \"const fs=require('fs'),p=require('path'); for(const pair of [['src/seed','dist/src/seed'],['src/pdf/fonts','dist/src/pdf/fonts']]){ if(fs.existsSync(pair[0])){ fs.mkdirSync(pair[1],{recursive:true}); for(const f of fs.readdirSync(pair[0])) fs.copyFileSync(p.join(pair[0],f),p.join(pair[1],f)); } }\"",
     "start": "node dist/index.js",
     "test": "vitest run"
   },
@@ -34,9 +34,11 @@
     "nodemailer": "^10.2.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdf-parse": "^2.4.5",
     "pdfkit": "^0.20.2",
     "resend": "^4.8.0",
     "uuid": "^11.1.0",
+    "xlsx": "^0.18.5",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -53,6 +55,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/passport": "^1.0.17",
     "@types/passport-jwt": "^4.0.1",
+    "@types/pdf-parse": "^1.1.5",
     "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.1",

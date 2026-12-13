@@ -1,4 +1,5 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import mongoose from "mongoose";
 import UserModel, { UserDocument } from "../models/user.model";
@@ -10,8 +11,22 @@ import BusinessProfileModel, { BusinessProfileDocument } from "../models/busines
 import CustomerModel, { CustomerDocument } from "../models/customer.model";
 import CounterModel, { CounterDocument } from "../models/counter.model";
 import InvoiceModel, { InvoiceDocument } from "../models/invoice.model";
+import TaxProfileModel from "../models/tax-profile.model";
+import AiConversationModel from "../models/ai-conversation.model";
+import TaxDocumentModel from "../models/tax-document.model";
+import GstRegisterModel from "../models/gst-register.model";
+import CapitalGainModel from "../models/capital-gain.model";
+import TdsRecordModel from "../models/tds-record.model";
 
-const DATA_DIR = path.join(__dirname, "../../data");
+export function getDataDir(): string {
+  if (process.env.VITEST || process.env.NODE_ENV === "test") {
+    const workerId = process.env.VITEST_WORKER_ID || process.env.VITEST_POOL_ID || String(process.pid);
+    return path.join(os.tmpdir(), "taxgenie-test-data", `worker-${workerId}`);
+  }
+  return path.join(__dirname, "../../data");
+}
+
+const DATA_DIR = getDataDir();
 const USERS_FILE = path.join(DATA_DIR, "users.json");
 const OTPS_FILE = path.join(DATA_DIR, "otps.json");
 const TOKENS_FILE = path.join(DATA_DIR, "tokens.json");
@@ -56,6 +71,10 @@ export function resetLocalStoreForTesting() {
   writeJson(CUSTOMERS_FILE, []);
   writeJson(COUNTERS_FILE, []);
   writeJson(INVOICES_FILE, []);
+  for (const extra of ["tax_profiles.json", "ai_conversations.json", "tax_documents.json", "gst_registers.json", "capital_gains.json", "tds_records.json"]) {
+    const p = path.join(DATA_DIR, extra);
+    if (fs.existsSync(p)) writeJson(p, []);
+  }
 }
 
 export function isMongoConnected(): boolean {
@@ -201,6 +220,12 @@ export async function deleteUserAndAllData(id: string): Promise<boolean> {
         await (CustomerModel as any).deleteMany({ userId: id });
         await (CounterModel as any).deleteMany({ userId: id });
         await (InvoiceModel as any).deleteMany({ userId: id });
+        await (TaxProfileModel as any).deleteMany({ userId: id });
+        await (AiConversationModel as any).deleteMany({ userId: id });
+        await (TaxDocumentModel as any).deleteMany({ userId: id });
+        await (GstRegisterModel as any).deleteMany({ userId: id });
+        await (CapitalGainModel as any).deleteMany({ userId: id });
+        await (TdsRecordModel as any).deleteMany({ userId: id });
         if (email) {
           await (OtpModel as any).deleteMany({ email });
           await (PasswordResetModel as any).deleteMany({ email });
@@ -251,6 +276,20 @@ export async function deleteUserAndAllData(id: string): Promise<boolean> {
     let resets = readJson<any>(RESETS_FILE);
     resets = resets.filter((r) => r.email !== email);
     writeJson(RESETS_FILE, resets);
+  }
+
+  const taxProfilesFile = path.join(DATA_DIR, "tax_profiles.json");
+  if (fs.existsSync(taxProfilesFile)) {
+    const tp = readJson<any>(taxProfilesFile).filter((p) => String(p.userId) !== String(id));
+    writeJson(taxProfilesFile, tp);
+  }
+
+  for (const extra of ["ai_conversations.json", "tax_documents.json", "gst_registers.json", "capital_gains.json", "tds_records.json"]) {
+    const extraFile = path.join(DATA_DIR, extra);
+    if (fs.existsSync(extraFile)) {
+      const filtered = readJson<any>(extraFile).filter((item) => String(item.userId) !== String(id));
+      writeJson(extraFile, filtered);
+    }
   }
 
   return true;

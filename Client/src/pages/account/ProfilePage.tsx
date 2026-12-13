@@ -23,6 +23,7 @@ import { updateProfileApi, changePasswordApi, deleteAccountApi } from "@/auth/ap
 import { useTheme } from "@/context/theme-provider";
 import { PasswordStrengthMeter } from "@/pages/auth/_component/PasswordStrengthMeter";
 import { FALLBACK_GST_STATES } from "@/features/gst/api";
+import { TaxProfileSection } from "@/components/profile/TaxProfileSection";
 
 export const ProfilePage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -561,6 +562,9 @@ export const ProfilePage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Financial Taxpayer Profile */}
+      <TaxProfileSection />
     </div>
   );
 };

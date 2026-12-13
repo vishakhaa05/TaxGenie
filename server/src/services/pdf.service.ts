@@ -33,8 +33,17 @@ export class PdfService {
   public static async generateInvoicePdf(invoice: any): Promise<Buffer> {
     return new Promise<Buffer>((resolve, reject) => {
       try {
-        const regularFont = path.join(__dirname, "../pdf/fonts/NotoSans-Regular.ttf");
-        const boldFont = path.join(__dirname, "../pdf/fonts/NotoSans-Bold.ttf");
+        const fs = require("fs");
+        const regularCandidates = [
+          path.join(__dirname, "../pdf/fonts/NotoSans-Regular.ttf"),
+          path.join(__dirname, "../../../src/pdf/fonts/NotoSans-Regular.ttf"),
+        ];
+        const boldCandidates = [
+          path.join(__dirname, "../pdf/fonts/NotoSans-Bold.ttf"),
+          path.join(__dirname, "../../../src/pdf/fonts/NotoSans-Bold.ttf"),
+        ];
+        const regularFont = regularCandidates.find((p) => fs.existsSync(p)) || regularCandidates[0]!;
+        const boldFont = boldCandidates.find((p) => fs.existsSync(p)) || boldCandidates[0]!;
 
         const doc = new PDFDocument({
           size: "A4",

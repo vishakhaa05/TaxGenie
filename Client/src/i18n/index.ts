@@ -4,10 +4,7 @@ import enTranslations from "./locales/en";
 import hiTranslations from "./locales/hi";
 
 // Default strictly to English as requested
-const savedLanguage =
-  typeof window !== "undefined" && window.localStorage
-    ? window.localStorage.getItem("taxgenie_lang") || "en"
-    : "en";
+const savedLanguage = localStorage.getItem("taxgenie_lang") || "en";
 
 i18n.use(initReactI18next).init({
   resources: {

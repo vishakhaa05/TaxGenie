@@ -6,438 +6,534 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { 
-  Calculator, 
-  Sparkles, 
-  ArrowRight, 
-  TrendingDown, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Info, 
+import {
+  Calculator,
+  Sparkles,
+  ShieldCheck,
+  CheckCircle2,
+  Info,
   RefreshCw,
-  HelpCircle,
   IndianRupee,
-  FileText
+  Sliders,
+  BookOpen,
+  RotateCcw,
 } from "lucide-react";
 import {
-  useGetTaxConfigQuery,
   useLazyAutoPullDeductionsQuery,
-  useCalculateTaxComparisonMutation,
+  useSimulateTaxOptimizationMutation,
 } from "@/features/tax/taxAPI";
-import { TaxComparisonResult } from "@/features/tax/taxType";
+import { OptimizeTaxResponse } from "@/features/tax/taxType";
 
 export default function TaxOptimizer() {
-  const [financialYear, setFinancialYear] = useState("2026-2027");
-  const [grossIncome, setGrossIncome] = useState<number>(1200000);
-  const [isSalaried, setIsSalaried] = useState(true);
-  
-  // Deductions
-  const [sec80C, setSec80C] = useState<number>(150000);
-  const [sec80D, setSec80D] = useState<number>(25000);
-  const [hraExemption, setHraExemption] = useState<number>(120000);
+  const [taxYear, setTaxYear] = useState("2026-27");
+  const [ageGroup, setAgeGroup] = useState<"below60" | "senior" | "superSenior">("below60");
+  const [residentialStatus, setResidentialStatus] = useState<"resident" | "rnor" | "nonResident">("resident");
+
+  const [salaryIncome, setSalaryIncome] = useState<number>(1800000);
+  const [otherIncome, setOtherIncome] = useState<number>(50000);
+
+  // Simulation deductions
+  const [sec80C, setSec80C] = useState<number>(75000);
+  const [sec80D_self, setSec80D_self] = useState<number>(0);
+  const [sec80D_parents, setSec80D_parents] = useState<number>(0);
+  const [parentsAreSenior, setParentsAreSenior] = useState<boolean>(false);
+  const [sec80CCD1B, setSec80CCD1B] = useState<number>(0);
+  const [sec80CCD2, setSec80CCD2] = useState<number>(0);
+  const [hraExemption, setHraExemption] = useState<number>(0);
   const [homeLoanInterest, setHomeLoanInterest] = useState<number>(0);
-  const [otherDeductions, setOtherDeductions] = useState<number>(0);
 
-  const [comparison, setComparison] = useState<TaxComparisonResult | null>(null);
+  const [simulation, setSimulation] = useState<OptimizeTaxResponse | null>(null);
 
-  const { data: configData, isLoading: isConfigLoading } = useGetTaxConfigQuery(financialYear);
   const [triggerAutoPull, { isFetching: isPulling }] = useLazyAutoPullDeductionsQuery();
-  const [calculateTax, { isLoading: isCalculating }] = useCalculateTaxComparisonMutation();
+  const [simulateOptimization, { isLoading: isSimulating }] = useSimulateTaxOptimizationMutation();
 
-  const handleCalculate = async () => {
+  const runSimulation = async () => {
     try {
-      const res = await calculateTax({
-        financialYear,
-        grossIncome,
-        isSalaried,
+      const res = await simulateOptimization({
+        taxYear,
+        ageGroup,
+        residentialStatus,
+        salaryIncome,
+        otherIncome,
         sec80C,
-        sec80D,
+        sec80D_selfFamily: sec80D_self,
+        sec80D_parents,
+        parentsAreSenior,
+        sec80CCD1B,
+        sec80CCD2,
         hraExemption,
         homeLoanInterest,
-        otherDeductions,
       }).unwrap();
-
       if (res.success) {
-        setComparison(res.comparison);
+        setSimulation(res.data);
       }
     } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to calculate tax comparison");
+      toast.error(err?.data?.message || "Failed to run deterministic tax simulation");
     }
   };
 
   useEffect(() => {
-    const debounceTimer = setTimeout(() => {
-      handleCalculate();
-    }, 300);
-
-    return () => clearTimeout(debounceTimer);
-  }, [grossIncome, isSalaried, sec80C, sec80D, hraExemption, homeLoanInterest, otherDeductions, financialYear]);
+    const timer = setTimeout(() => {
+      runSimulation();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [
+    taxYear,
+    ageGroup,
+    residentialStatus,
+    salaryIncome,
+    otherIncome,
+    sec80C,
+    sec80D_self,
+    sec80D_parents,
+    parentsAreSenior,
+    sec80CCD1B,
+    sec80CCD2,
+    hraExemption,
+    homeLoanInterest,
+  ]);
 
   const handleAutoPull = async () => {
     try {
-      const res = await triggerAutoPull(financialYear).unwrap();
+      const res = await triggerAutoPull(taxYear).unwrap();
       if (res.success && res.deductions) {
-        const { sec80C: pulled80C, sec80D: pulled80D, hraExemption: pulledHra, homeLoanInterest: pulledHome, otherDeductions: pulledOther, totalPulledCount } = res.deductions;
-        setSec80C(pulled80C);
-        setSec80D(pulled80D);
-        setHraExemption(pulledHra);
-        setHomeLoanInterest(pulledHome);
-        setOtherDeductions(pulledOther);
-        
-        toast.success(`Successfully pulled ${totalPulledCount} tax-deductible transactions from database!`);
+        const d = res.deductions;
+        setSec80C(d.sec80C);
+        setSec80D_self(d.sec80D);
+        setHraExemption(d.hraExemption);
+        setHomeLoanInterest(d.homeLoanInterest);
+        toast.success(`Pulled ${d.totalPulledCount} tax-deductible transaction records!`);
       }
     } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to auto-pull deductions");
+      toast.error(err?.data?.message || "Failed to auto-pull transactions");
     }
   };
 
-  const formatCurrency = (val?: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(val || 0);
+  const applySuggestedScenario = (recId: string, suggestedValue: number) => {
+    if (recId === "rec-80ccd2") setSec80CCD2(suggestedValue);
+    else if (recId === "rec-80c") setSec80C(suggestedValue);
+    else if (recId === "rec-80ccd1b") setSec80CCD1B(suggestedValue);
+    else if (recId === "rec-80d") {
+      setSec80D_self(ageGroup === "below60" ? 25000 : 50000);
+      setSec80D_parents(parentsAreSenior ? 50000 : 25000);
+    }
+    toast.success("Applied to what-if simulator & recalculated tax.");
   };
+
+  const handleResetDeductions = () => {
+    setSec80C(0);
+    setSec80D_self(0);
+    setSec80D_parents(0);
+    setSec80CCD1B(0);
+    setSec80CCD2(0);
+    setHraExemption(0);
+    setHomeLoanInterest(0);
+  };
+
+  const formatINR = (val?: number) =>
+    `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Math.round(val || 0))}`;
+
+  const baselineScenario = simulation?.scenarios?.[0];
 
   return (
     <PageLayout
-      title="Tax Optimizer"
-      subtitle="Compare Old vs. New Regime, auto-pull deductible expenses, and optimize your tax savings."
+      title="Intelligent Tax Optimiser"
+      subtitle="Run deterministic what-if simulations across regimes and discover verified deduction headroom"
       addMarginTop
-    >
-      <div className="space-y-6">
-        {/* Info Banner */}
-        <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border border-emerald-500/20 rounded-xl p-4 md:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-emerald-600 text-white rounded-lg shadow-sm">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base md:text-lg font-semibold text-foreground flex items-center gap-2">
-                Income Tax Regime Calculator 
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">
-                  FY {configData?.config?.financialYear || "2026-2027"} (AY {configData?.config?.assessmentYear || "2027-2028"})
-                </Badge>
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                TaxGenie AI auto-analyzes your tax deductions and calculates tax liabilities under both Old and New Tax Regimes in real-time.
-              </p>
-            </div>
-          </div>
-          <Button 
-            onClick={handleAutoPull} 
+      rightAction={
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleResetDeductions} className="gap-1.5">
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset Deductions
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleAutoPull}
             disabled={isPulling}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 cursor-pointer shrink-0"
+            className="bg-[#635BFF] hover:bg-[#5249F5] text-white gap-1.5"
           >
-            <RefreshCw className={`w-4 h-4 ${isPulling ? "animate-spin" : ""}`} />
-            {isPulling ? "Pulling Transactions..." : "Auto-Pull Deductions"}
+            <RefreshCw className={`w-3.5 h-3.5 ${isPulling ? "animate-spin" : ""}`} />
+            {isPulling ? "Pulling..." : "Auto-Pull Expenses"}
           </Button>
         </div>
+      }
+    >
+      <div className="space-y-6">
+        {/* Top Summary KPI Strip */}
+        {simulation && baselineScenario && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card className="border-border/80 bg-[#172554] text-white">
+              <CardContent className="p-5">
+                <div className="text-xs text-slate-300 uppercase tracking-wider">Current Best Tax</div>
+                <div className="text-2xl font-bold tabular-nums mt-1">
+                  {formatINR(simulation.baselineBestTax)}
+                </div>
+                <div className="text-xs text-indigo-200 mt-1">
+                  Recommended: {baselineScenario.bestRegime.toUpperCase()} Regime
+                </div>
+              </CardContent>
+            </Card>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Panel: Inputs & Tax Profile */}
-          <div className="lg:col-span-5 space-y-6">
-            <Card className="border shadow-sm">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <Calculator className="w-5 h-5 text-primary" />
-                  Tax Profile & Income
+            <Card className="border-border/80">
+              <CardContent className="p-5">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">After Legal Optimization</div>
+                <div className="text-2xl font-bold text-[#16A34A] tabular-nums mt-1">
+                  {formatINR(simulation.optimizedBestTax)}
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  Optimal post-sim: {simulation.bestRegimeAfterOptimization.toUpperCase()}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/80">
+              <CardContent className="p-5">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">Simulated Additional Savings</div>
+                <div className="text-2xl font-bold text-[#635BFF] tabular-nums mt-1">
+                  {formatINR(simulation.maxPotentialSavings)}
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  {simulation.recommendations.length} eligible lever(s) analyzed
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/80">
+              <CardContent className="p-5">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">Old vs New Gap (Baseline)</div>
+                <div className="text-2xl font-bold tabular-nums mt-1">
+                  {formatINR(Math.abs(baselineScenario.newRegimeTax - baselineScenario.oldRegimeTax))}
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  New: {formatINR(baselineScenario.newRegimeTax)} • Old: {formatINR(baselineScenario.oldRegimeTax)}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Panel: What-if Scenario Controls */}
+          <div className="lg:col-span-5 space-y-5">
+            <Card className="border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Calculator className="w-4 h-4 text-[#635BFF]" />
+                  Taxpayer Profile & Income
                 </CardTitle>
-                <CardDescription>Enter your income details and employment status.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="grossIncome" className="font-medium">Gross Annual Income (₹)</Label>
-                  <div className="relative">
-                    <IndianRupee className="w-4 h-4 absolute left-3 top-3 text-muted-foreground" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Financial Year</Label>
+                    <Select value={taxYear} onValueChange={setTaxYear}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2026-27">FY 2026-27</SelectItem>
+                        <SelectItem value="2025-26">FY 2025-26</SelectItem>
+                        <SelectItem value="2024-25">FY 2024-25</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Age Group</Label>
+                    <Select value={ageGroup} onValueChange={(v: any) => setAgeGroup(v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="below60">Below 60 yrs</SelectItem>
+                        <SelectItem value="senior">Senior (60–79)</SelectItem>
+                        <SelectItem value="superSenior">Super Senior (80+)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Residential Status (87A Eligibility)</Label>
+                  <Select value={residentialStatus} onValueChange={(v: any) => setResidentialStatus(v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="resident">Resident (ROR)</SelectItem>
+                      <SelectItem value="rnor">RNOR</SelectItem>
+                      <SelectItem value="nonResident">Non-Resident (NRI)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Annual Salary (₹)</Label>
+                    <div className="relative">
+                      <IndianRupee className="w-3.5 h-3.5 absolute left-2.5 top-3 text-muted-foreground" />
+                      <Input
+                        type="number"
+                        min={0}
+                        value={salaryIncome}
+                        onChange={(e) => setSalaryIncome(Number(e.target.value) || 0)}
+                        className="pl-7 tabular-nums"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Other Income (₹)</Label>
                     <Input
-                      id="grossIncome"
                       type="number"
-                      value={grossIncome || ""}
-                      onChange={(e) => setGrossIncome(Number(e.target.value))}
-                      className="pl-9 text-base font-semibold"
-                      placeholder="1200000"
+                      min={0}
+                      value={otherIncome}
+                      onChange={(e) => setOtherIncome(Number(e.target.value) || 0)}
+                      className="tabular-nums"
                     />
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/30">
-                  <div>
-                    <Label htmlFor="isSalaried" className="font-medium cursor-pointer">Salaried Individual</Label>
-                    <p className="text-xs text-muted-foreground">Eligible for Standard Deduction (₹75k New / ₹50k Old)</p>
-                  </div>
-                  <Switch
-                    id="isSalaried"
-                    checked={isSalaried}
-                    onCheckedChange={setIsSalaried}
-                  />
-                </div>
               </CardContent>
             </Card>
 
-            {/* Deductions Card */}
-            <Card className="border shadow-sm">
-              <CardHeader className="pb-4 flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                    Tax Deductions (Old Regime)
-                  </CardTitle>
-                  <CardDescription>Deductions only apply under the Old Tax Regime.</CardDescription>
-                </div>
+            <Card className="border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-[#635BFF]" />
+                  Interactive What-If Sliders
+                </CardTitle>
+                <CardDescription>
+                  Adjust deductions to trigger live recalculation via TaxGenie's deterministic engine
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center text-sm">
-                    <Label htmlFor="sec80C">Section 80C (PPF, ELSS, EPF, LIC)</Label>
-                    <span className="text-xs text-muted-foreground">Max ₹1,50,000</span>
+                {[
+                  {
+                    label: "Employer NPS u/s 80CCD(2) [Both Regimes]",
+                    val: sec80CCD2,
+                    set: setSec80CCD2,
+                    max: Math.round(salaryIncome * 0.14),
+                  },
+                  {
+                    label: "Section 80C (PPF, ELSS, EPF, Life)",
+                    val: sec80C,
+                    set: setSec80C,
+                    max: 150000,
+                  },
+                  {
+                    label: "Self NPS u/s 80CCD(1B)",
+                    val: sec80CCD1B,
+                    set: setSec80CCD1B,
+                    max: 50000,
+                  },
+                  {
+                    label: "80D Health Insurance (Self/Family)",
+                    val: sec80D_self,
+                    set: setSec80D_self,
+                    max: ageGroup === "below60" ? 25000 : 50000,
+                  },
+                  {
+                    label: "80D Health Insurance (Parents)",
+                    val: sec80D_parents,
+                    set: setSec80D_parents,
+                    max: parentsAreSenior ? 50000 : 25000,
+                  },
+                  {
+                    label: "HRA Exemption u/s 10(13A)",
+                    val: hraExemption,
+                    set: setHraExemption,
+                    max: Math.round(salaryIncome * 0.5),
+                  },
+                  {
+                    label: "Home Loan Interest u/s 24(b)",
+                    val: homeLoanInterest,
+                    set: setHomeLoanInterest,
+                    max: 200000,
+                  },
+                ].map((item) => (
+                  <div key={item.label} className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium">{item.label}</span>
+                      <span className="font-semibold tabular-nums text-[#635BFF]">
+                        {formatINR(item.val)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(item.max, 50000)}
+                      step={2500}
+                      value={item.val}
+                      onChange={(e) => item.set(Number(e.target.value))}
+                      className="w-full accent-[#635BFF] cursor-pointer"
+                    />
                   </div>
-                  <Input
-                    id="sec80C"
-                    type="number"
-                    value={sec80C || 0}
-                    onChange={(e) => setSec80C(Number(e.target.value))}
-                  />
-                </div>
+                ))}
 
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center text-sm">
-                    <Label htmlFor="sec80D">Section 80D (Health Insurance)</Label>
-                    <span className="text-xs text-muted-foreground">Max ₹25,000</span>
-                  </div>
-                  <Input
-                    id="sec80D"
-                    type="number"
-                    value={sec80D || 0}
-                    onChange={(e) => setSec80D(Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="hraExemption" className="text-sm">HRA Exemption</Label>
-                  <Input
-                    id="hraExemption"
-                    type="number"
-                    value={hraExemption || 0}
-                    onChange={(e) => setHraExemption(Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="homeLoanInterest" className="text-sm">Home Loan Interest (Sec 24b)</Label>
-                  <Input
-                    id="homeLoanInterest"
-                    type="number"
-                    value={homeLoanInterest || 0}
-                    onChange={(e) => setHomeLoanInterest(Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="otherDeductions" className="text-sm">Other Deductions (80E, 80G, NPS 80CCD)</Label>
-                  <Input
-                    id="otherDeductions"
-                    type="number"
-                    value={otherDeductions || 0}
-                    onChange={(e) => setOtherDeductions(Number(e.target.value))}
-                  />
+                <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                  <Label className="text-xs">Parents are Senior Citizens (60+)</Label>
+                  <Switch checked={parentsAreSenior} onCheckedChange={setParentsAreSenior} />
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Right Panel: Side-by-Side Comparison */}
+          {/* Right Panel: Scenario Comparison Table + Structured Recommendations */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Recommendation Summary Banner */}
-            {comparison && (
-              <Card className={`border-2 shadow-sm ${comparison.recommendedRegime === "NEW_REGIME" ? "border-emerald-500 bg-emerald-500/5" : "border-blue-500 bg-blue-500/5"}`}>
-                <CardContent className="p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Recommended Regime</span>
-                      <Badge className={comparison.recommendedRegime === "NEW_REGIME" ? "bg-emerald-600 text-white" : "bg-blue-600 text-white"}>
-                        {comparison.recommendedRegime === "NEW_REGIME" ? "NEW TAX REGIME" : "OLD TAX REGIME"}
-                      </Badge>
-                    </div>
-                    <p className="text-base font-medium text-foreground pt-1">
-                      {comparison.summary}
-                    </p>
-                  </div>
-                  <div className="bg-background border rounded-xl p-3 px-4 text-center shrink-0 shadow-sm">
-                    <span className="text-xs text-muted-foreground uppercase font-medium">Potential Tax Savings</span>
-                    <p className="text-xl font-extrabold text-emerald-600">
-                      {formatCurrency(comparison.taxSavings)}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Comparison Table / Cards */}
-            {comparison && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Old Regime Card */}
-                <Card className={`border ${comparison.recommendedRegime === "OLD_REGIME" ? "border-blue-500 shadow-md ring-1 ring-blue-500" : ""}`}>
-                  <CardHeader className="bg-muted/30 pb-3 border-b">
-                    <div className="flex justify-between items-center">
-                      <CardTitle className="text-base font-semibold">Old Tax Regime</CardTitle>
-                      {comparison.recommendedRegime === "OLD_REGIME" && (
-                        <Badge variant="default" className="bg-blue-600">Optimal Choice</Badge>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-4 space-y-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Gross Annual Income:</span>
-                      <span className="font-medium">{formatCurrency(comparison.grossIncome)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Standard Deduction:</span>
-                      <span>- {formatCurrency(comparison.oldRegime.standardDeduction)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Sec 80C Deductions:</span>
-                      <span>- {formatCurrency(comparison.oldRegime.deductions80C)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Sec 80D Deductions:</span>
-                      <span>- {formatCurrency(comparison.oldRegime.deductions80D)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>HRA / Home Loan / Other:</span>
-                      <span>- {formatCurrency((comparison.oldRegime.hraExemption || 0) + (comparison.oldRegime.homeLoanInterest || 0) + (comparison.oldRegime.otherDeductions || 0))}</span>
-                    </div>
-                    <Separator />
-                    <div className="flex justify-between font-semibold">
-                      <span>Taxable Income:</span>
-                      <span>{formatCurrency(comparison.oldRegime.taxableIncome)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax Before Rebate:</span>
-                      <span>{formatCurrency(comparison.oldRegime.taxBeforeRebate)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Rebate (Sec 87A):</span>
-                      <span>- {formatCurrency(comparison.oldRegime.rebate87A)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Cess (4%):</span>
-                      <span>+ {formatCurrency(comparison.oldRegime.cess)}</span>
-                    </div>
-                    <Separator />
-                    <div className="flex justify-between text-base font-extrabold pt-1">
-                      <span>Total Tax Liability:</span>
-                      <span className={comparison.recommendedRegime === "OLD_REGIME" ? "text-blue-600" : "text-foreground"}>
-                        {formatCurrency(comparison.oldRegime.totalTaxLiability)}
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* New Regime Card */}
-                <Card className={`border ${comparison.recommendedRegime === "NEW_REGIME" ? "border-emerald-500 shadow-md ring-1 ring-emerald-500" : ""}`}>
-                  <CardHeader className="bg-muted/30 pb-3 border-b">
-                    <div className="flex justify-between items-center">
-                      <CardTitle className="text-base font-semibold">New Tax Regime</CardTitle>
-                      {comparison.recommendedRegime === "NEW_REGIME" && (
-                        <Badge variant="default" className="bg-emerald-600">Optimal Choice</Badge>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-4 space-y-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Gross Annual Income:</span>
-                      <span className="font-medium">{formatCurrency(comparison.grossIncome)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Standard Deduction:</span>
-                      <span>- {formatCurrency(comparison.newRegime.standardDeduction)}</span>
-                    </div>
-                    <div className="flex justify-between text-muted-foreground text-xs italic">
-                      <span>Other Deductions (80C, 80D, HRA):</span>
-                      <span>Not Applicable</span>
-                    </div>
-                    <div className="py-[18px]"></div>
-                    <Separator />
-                    <div className="flex justify-between font-semibold">
-                      <span>Taxable Income:</span>
-                      <span>{formatCurrency(comparison.newRegime.taxableIncome)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax Before Rebate:</span>
-                      <span>{formatCurrency(comparison.newRegime.taxBeforeRebate)}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Rebate (Sec 87A up to ₹12L):</span>
-                      <span>- {formatCurrency(comparison.newRegime.rebate87A)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Cess (4%):</span>
-                      <span>+ {formatCurrency(comparison.newRegime.cess)}</span>
-                    </div>
-                    <Separator />
-                    <div className="flex justify-between text-base font-extrabold pt-1">
-                      <span>Total Tax Liability:</span>
-                      <span className={comparison.recommendedRegime === "NEW_REGIME" ? "text-emerald-600" : "text-foreground"}>
-                        {formatCurrency(comparison.newRegime.totalTaxLiability)}
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* AI Tax Explanations & Knowledge Base */}
-            <Card className="border shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <HelpCircle className="w-5 h-5 text-indigo-500" />
-                  Tax Genie Knowledge Assistant
-                </CardTitle>
-                <CardDescription>Understanding Indian Income Tax Rules & Sections</CardDescription>
+            {/* Side-by-Side Scenario Comparison */}
+            <Card className="border-border/80 shadow-xs">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
+                    Side-by-Side Scenario Comparison
+                  </CardTitle>
+                  <CardDescription>
+                    Every scenario below is recomputed live through FY {taxYear} slab and rebate rules
+                  </CardDescription>
+                </div>
+                {isSimulating && <Badge variant="secondary">Recalculating...</Badge>}
               </CardHeader>
-              <CardContent className="space-y-4">
-                <Tabs defaultValue="difference" className="w-full">
-                  <TabsList className="grid grid-cols-3 w-full">
-                    <TabsTrigger value="difference">Old vs New</TabsTrigger>
-                    <TabsTrigger value="sec80c">Section 80C</TabsTrigger>
-                    <TabsTrigger value="hra">HRA & 87A</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="difference" className="pt-3 text-sm space-y-2">
-                    <p className="text-muted-foreground">
-                      <strong>New Tax Regime</strong> offers lower tax slab rates but removes most deductions (80C, 80D, HRA). It includes a full tax rebate u/s 87A for taxable income up to ₹12 Lakhs (effective zero tax for income up to ₹12.75L for salaried individuals with Standard Deduction).
-                    </p>
-                    <p className="text-muted-foreground">
-                      <strong>Old Tax Regime</strong> allows you to claim all traditional deductions (80C up to ₹1.5L, 80D up to ₹25k-₹50k, HRA exemption, and Home Loan interest). Choose Old Regime if your total deductions exceed ₹3.75 Lakhs.
-                    </p>
-                  </TabsContent>
-                  <TabsContent value="sec80c" className="pt-3 text-sm space-y-2">
-                    <p className="text-muted-foreground">
-                      <strong>Section 80C</strong> allows a maximum tax deduction of ₹1,50,000 per financial year. Eligible investments include Provident Fund (EPF/PPF), Equity Linked Savings Schemes (ELSS), Life Insurance Premiums, National Savings Certificates (NSC), and Principal repayment on Home Loans.
-                    </p>
-                  </TabsContent>
-                  <TabsContent value="hra" className="pt-3 text-sm space-y-2">
-                    <p className="text-muted-foreground">
-                      <strong>House Rent Allowance (HRA)</strong> is exempt under Section 10(13A) of the Old Regime for salaried employees paying rent.
-                    </p>
-                    <p className="text-muted-foreground">
-                      <strong>Section 87A Rebate</strong> provides full relief if your taxable income stays below the specified threshold, reducing tax liability to zero.
-                    </p>
-                  </TabsContent>
-                </Tabs>
+              <CardContent>
+                {simulation && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground">
+                          <th className="text-left py-2.5 pr-3 font-semibold">Scenario</th>
+                          <th className="text-right py-2.5 px-3 font-semibold">New Regime</th>
+                          <th className="text-right py-2.5 px-3 font-semibold">Old Regime</th>
+                          <th className="text-right py-2.5 pl-3 font-semibold">Savings vs Baseline</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {simulation.scenarios.map((row) => (
+                          <tr key={row.id} className="border-b border-border/40 last:border-0">
+                            <td className="py-3 pr-3">
+                              <div className="font-semibold text-foreground">{row.label}</div>
+                              <div className="text-[11px] text-muted-foreground">{row.description}</div>
+                            </td>
+                            <td className="text-right py-3 px-3 tabular-nums font-medium">
+                              {formatINR(row.newRegimeTax)}
+                              {row.bestRegime === "new" && (
+                                <Badge className="ml-1.5 text-[10px] bg-emerald-600 text-white">Best</Badge>
+                              )}
+                            </td>
+                            <td className="text-right py-3 px-3 tabular-nums font-medium">
+                              {formatINR(row.oldRegimeTax)}
+                              {row.bestRegime === "old" && (
+                                <Badge className="ml-1.5 text-[10px] bg-indigo-600 text-white">Best</Badge>
+                              )}
+                            </td>
+                            <td className="text-right py-3 pl-3 tabular-nums font-bold text-[#16A34A]">
+                              {row.savingsVsBaseline > 0 ? `+${formatINR(row.savingsVsBaseline)}` : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
-            {/* Disclaimer */}
-            <div className="p-4 bg-muted/40 border rounded-xl flex items-start gap-3 text-xs text-muted-foreground">
-              <Info className="w-4 h-4 shrink-0 text-muted-foreground mt-0.5" />
-              <p>
-                <strong>TaxGenie Disclaimer:</strong> TaxGenie provides estimated tax calculations for informational purposes. Tax rules may change based on Government of India finance budget announcements. Verify applicable rules for the relevant financial year or consult a qualified chartered accountant / tax professional before filing or making tax decisions.
-              </p>
+            {/* Structured Recommendation Cards */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#635BFF]" />
+                  Verified Optimization Opportunities
+                </h3>
+                <Badge variant="outline" className="text-xs">
+                  Computed Tax Impact
+                </Badge>
+              </div>
+
+              {simulation?.recommendations.length === 0 ? (
+                <Card className="border-border/80">
+                  <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                    <CheckCircle2 className="w-8 h-8 text-[#16A34A] mx-auto mb-2" />
+                    No additional statutory deduction headroom reduces your optimal tax under current parameters.
+                  </CardContent>
+                </Card>
+              ) : (
+                simulation?.recommendations.map((rec) => (
+                  <Card key={rec.id} className="border-border/80 shadow-xs">
+                    <CardContent className="p-5 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge variant="secondary" className="text-[11px] bg-indigo-50 text-[#172554] dark:bg-indigo-950/50 dark:text-indigo-200">
+                              {rec.category}
+                            </Badge>
+                            <Badge
+                              variant="outline"
+                              className={`text-[11px] ${
+                                rec.appliesInNewRegime
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                                  : "border-amber-300 bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {rec.appliesInNewRegime ? "Valid in Both Regimes" : "Old Regime Only"}
+                            </Badge>
+                          </div>
+                          <h4 className="text-sm font-bold pt-1">{rec.title}</h4>
+                        </div>
+
+                        <div className="text-left sm:text-right shrink-0">
+                          <div className="text-[11px] text-muted-foreground">Calculated Tax Impact</div>
+                          <div className="text-lg font-bold text-[#16A34A] tabular-nums">
+                            {formatINR(rec.estimatedTaxImpact)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-muted-foreground">{rec.reason}</p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-muted/30 p-3 rounded-xl border border-border/50">
+                        <div>
+                          <span className="font-semibold text-foreground">Current Situation: </span>
+                          <span className="text-muted-foreground">{rec.currentFinancialSituation}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-foreground">Applicable Limit: </span>
+                          <span className="text-muted-foreground">{rec.applicableLimit}</span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="font-semibold text-foreground">Suggested Action: </span>
+                          <span className="text-muted-foreground">{rec.suggestedAction}</span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="font-semibold text-foreground">Eligibility: </span>
+                          <span className="text-muted-foreground">{rec.eligibilityConditions}</span>
+                        </div>
+                      </div>
+
+                      {rec.assumptions.length > 0 && (
+                        <ul className="text-[11px] text-muted-foreground list-disc pl-4 space-y-0.5">
+                          {rec.assumptions.map((a, i) => (
+                            <li key={i}>{a}</li>
+                          ))}
+                        </ul>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
+                        <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <BookOpen className="w-3.5 h-3.5 text-[#635BFF]" />
+                          {rec.reference}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() => applySuggestedScenario(rec.id, rec.suggestedValue)}
+                        >
+                          Simulate in Calculator
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+
+              <div className="p-3.5 rounded-xl border border-border/70 bg-muted/30 text-xs text-muted-foreground flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#635BFF] shrink-0 mt-0.5" />
+                <span>{simulation?.disclaimer || "Estimates only — consult a Chartered Accountant before formal tax or investment decisions."}</span>
+              </div>
             </div>
           </div>
         </div>

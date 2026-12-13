@@ -1,22 +1,34 @@
-import { Router, Request, Response, NextFunction } from "express";
+import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { AiAdvisorController } from "../controllers/ai-advisor.controller";
-import passport from "passport";
+import { optionalAuth, requireAuth, requireCsrf } from "../middlewares/security.middleware";
 
 const router = Router();
 
-const optionalJwt = (req: Request, res: Response, next: NextFunction) => {
-  if (req.headers.authorization) {
-    passport.authenticate("jwt", { session: false }, (_err: any, user: any) => {
-      if (user) req.user = user;
-      next();
-    })(req, res, next);
-  } else {
-    next();
-  }
-};
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 80,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "AI_RATE_LIMIT",
+      message: "Too many AI assistant requests. Please wait a moment.",
+    },
+  },
+});
 
-router.post("/chat", optionalJwt, AiAdvisorController.askChat);
-router.post("/savings-advice", optionalJwt, AiAdvisorController.getSavingsAdvice);
-router.get("/anomalies", optionalJwt, AiAdvisorController.getAnomalies);
+router.use(aiLimiter);
+
+router.post("/chat", optionalAuth, AiAdvisorController.askChat);
+router.post("/chat/stream", optionalAuth, AiAdvisorController.streamChat);
+router.post("/savings-advice", optionalAuth, AiAdvisorController.getSavingsAdvice);
+router.get("/anomalies", optionalAuth, AiAdvisorController.getAnomalies);
+
+router.get("/conversations", requireAuth, AiAdvisorController.listConversations);
+router.post("/conversations", requireAuth, requireCsrf, AiAdvisorController.createConversation);
+router.get("/conversations/:id", requireAuth, AiAdvisorController.getConversation);
+router.delete("/conversations/:id", requireAuth, requireCsrf, AiAdvisorController.deleteConversation);
 
 export default router;

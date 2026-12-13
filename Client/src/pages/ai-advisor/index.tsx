@@ -33,14 +33,23 @@ import {
   Flame,
   CheckCircle2,
   Calendar,
-  Layers
+  Layers,
+  MessageSquarePlus,
+  History,
+  Trash2,
+  Wrench
 } from "lucide-react";
 import {
+  streamAiChatMessage,
   useAskAiChatMutation,
+  useCreateConversationMutation,
+  useDeleteConversationMutation,
   useGetSavingsAdviceMutation,
   useGetSpendingAnomaliesQuery,
+  useLazyGetConversationQuery,
+  useListConversationsQuery,
 } from "@/features/ai-advisor/aiAdvisorAPI";
-import { SavingsAdviceResult } from "@/features/ai-advisor/aiAdvisorType";
+import { AiToolCallRecord, SavingsAdviceResult } from "@/features/ai-advisor/aiAdvisorType";
 import { useAppSelector } from "@/app/hook";
 
 interface ChatMessage {
@@ -48,16 +57,78 @@ interface ChatMessage {
   sender: "user" | "ai";
   text: string;
   timestamp: string;
+  citations?: string[];
+  toolCalls?: AiToolCallRecord[];
+  isEstimate?: boolean;
 }
 
-// Markdown and Structured Text Formatter for Tax Responses
+// Markdown, Table, and Structured Text Formatter for Tax Responses
 function FormattedAiResponse({ content }: { content: string }) {
   const lines = content.split("\n");
+  const blocks: Array<{ type: "table"; rows: string[][] } | { type: "line"; line: string }> = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i]!.trim();
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const tableRows: string[][] = [];
+      while (i < lines.length) {
+        const t = lines[i]!.trim();
+        if (!t.startsWith("|") || !t.endsWith("|")) {
+          i--;
+          break;
+        }
+        const cells = t
+          .slice(1, -1)
+          .split("|")
+          .map((c) => c.trim());
+        const isSeparator = cells.every((c) => /^:?-{2,}:?$/.test(c));
+        if (!isSeparator) tableRows.push(cells);
+        i++;
+      }
+      if (tableRows.length > 0) {
+        blocks.push({ type: "table", rows: tableRows });
+      }
+    } else {
+      blocks.push({ type: "line", line: lines[i]! });
+    }
+  }
 
   return (
     <div className="space-y-2.5 text-sm leading-relaxed text-foreground/90">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim();
+      {blocks.map((block, idx) => {
+        if (block.type === "table") {
+          const [header, ...body] = block.rows;
+          return (
+            <div key={idx} className="my-2 overflow-x-auto rounded-xl border border-border/80">
+              <table className="w-full text-xs border-collapse">
+                {header && (
+                  <thead className="bg-muted/60">
+                    <tr>
+                      {header.map((h, hi) => (
+                        <th key={hi} className="text-left font-semibold px-3 py-2 border-b border-border/60">
+                          {renderInlineFormatting(h)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                )}
+                <tbody>
+                  {body.map((row, ri) => (
+                    <tr key={ri} className="border-b border-border/40 last:border-0">
+                      {row.map((cell, ci) => (
+                        <td key={ci} className="px-3 py-2 tabular-nums">
+                          {renderInlineFormatting(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+
+        const trimmed = block.line.trim();
         if (!trimmed) return <div key={idx} className="h-1" />;
 
         // Header ###
@@ -156,9 +227,20 @@ export default function AiAdvisor() {
   ]);
   const [question, setQuestion] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [consentUsed, setConsentUsed] = useState<boolean>(false);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
-  const [askChat, { isLoading: isAsking }] = useAskAiChatMutation();
+  const [askChat, { isLoading: isAskingMutation }] = useAskAiChatMutation();
+  const isAsking = isAskingMutation || isStreaming;
+  const { data: conversationsRes, refetch: refetchConversations } = useListConversationsQuery(undefined, {
+    skip: !user,
+  });
+  const [createConversation] = useCreateConversationMutation();
+  const [triggerGetConversation] = useLazyGetConversationQuery();
+  const [deleteConversation] = useDeleteConversationMutation();
+  const conversations = conversationsRes?.data || [];
 
   // Savings Advisor Inputs
   const [monthlyIncome, setMonthlyIncome] = useState<number>(100000);
@@ -178,7 +260,7 @@ export default function AiAdvisor() {
 
   const handleSendMessage = async (customText?: string) => {
     const textToSend = (customText || question).trim();
-    if (!textToSend) return;
+    if (!textToSend || isAsking) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
@@ -187,22 +269,126 @@ export default function AiAdvisor() {
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const streamingMsgId = `${Date.now() + 1}`;
+    setMessages((prev) => [
+      ...prev,
+      userMsg,
+      {
+        id: streamingMsgId,
+        sender: "ai",
+        text: "",
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      },
+    ]);
     if (!customText) setQuestion("");
+    setIsStreaming(true);
 
     try {
-      const res = await askChat({ question: textToSend }).unwrap();
-      if (res.success) {
-        const aiMsg: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          sender: "ai",
-          text: res.answer,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setMessages((prev) => [...prev, aiMsg]);
+      let convId = activeConversationId;
+      if (user && !convId) {
+        try {
+          const created = await createConversation({ title: textToSend.slice(0, 60) }).unwrap();
+          convId = created.data.id;
+          setActiveConversationId(convId);
+        } catch {
+          // Proceed statelessly if conversation creation fails
+        }
       }
-    } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to reach TaxGenie AI. Please try again.");
+
+      await streamAiChatMessage(
+        {
+          question: textToSend,
+          ...(convId ? { conversationId: convId } : {}),
+        },
+        {
+          onChunk: (chunk) => {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === streamingMsgId ? { ...m, text: m.text + chunk } : m))
+            );
+          },
+          onDone: (meta) => {
+            if (meta.conversationId) setActiveConversationId(meta.conversationId);
+            if (meta.consentUsed !== undefined) setConsentUsed(Boolean(meta.consentUsed));
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === streamingMsgId
+                  ? {
+                      ...m,
+                      ...(meta.citations ? { citations: meta.citations } : {}),
+                      ...(meta.toolCalls ? { toolCalls: meta.toolCalls } : {}),
+                      isEstimate: meta.isEstimate ?? true,
+                    }
+                  : m
+              )
+            );
+            if (user) refetchConversations();
+          },
+        }
+      );
+    } catch {
+      try {
+        const res = await askChat({
+          question: textToSend,
+          ...(activeConversationId ? { conversationId: activeConversationId } : {}),
+        }).unwrap();
+        if (res.success) {
+          if (res.conversationId) setActiveConversationId(res.conversationId);
+          setConsentUsed(Boolean(res.consentUsed));
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === streamingMsgId
+                ? {
+                    ...m,
+                    text: res.answer,
+                    ...(res.citations ? { citations: res.citations } : {}),
+                    ...(res.toolCalls ? { toolCalls: res.toolCalls } : {}),
+                    isEstimate: res.isEstimate ?? true,
+                  }
+                : m
+            )
+          );
+          if (user) refetchConversations();
+        }
+      } catch (err: any) {
+        setMessages((prev) => prev.filter((m) => m.id !== streamingMsgId));
+        toast.error(err?.data?.message || "Failed to reach TaxGenie AI. Please try again.");
+      }
+    } finally {
+      setIsStreaming(false);
+    }
+  };
+
+  const handleLoadConversation = async (id: string) => {
+    try {
+      const res = await triggerGetConversation(id).unwrap();
+      if (res.success && res.data) {
+        setActiveConversationId(res.data.id);
+        setMessages(
+          res.data.messages.map((m) => ({
+            id: m.id,
+            sender: m.role === "assistant" ? "ai" : "user",
+            text: m.content,
+            timestamp: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            ...(m.citations ? { citations: m.citations } : {}),
+            ...(m.toolCalls ? { toolCalls: m.toolCalls } : {}),
+            ...(m.isEstimate !== undefined ? { isEstimate: m.isEstimate } : {}),
+          }))
+        );
+      }
+    } catch {
+      toast.error("Could not load conversation history.");
+    }
+  };
+
+  const handleDeleteConversation = async (id: string) => {
+    try {
+      await deleteConversation(id).unwrap();
+      if (activeConversationId === id) {
+        handleClearChat();
+      }
+      toast.success("Conversation removed.");
+    } catch {
+      toast.error("Failed to delete conversation.");
     }
   };
 
@@ -214,15 +400,16 @@ export default function AiAdvisor() {
   };
 
   const handleClearChat = () => {
+    setActiveConversationId(null);
     setMessages([
       {
         id: "1",
         sender: "ai",
-        text: `Session refreshed. Ask me any question on Indian Income Tax, Section 80C/80D, HRA exemption, or GST rules!`,
+        text: `Started a fresh session. Ask me any question on Indian Income Tax, Section 80C/80D, HRA exemption, capital gains, or GST rules!`,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       },
     ]);
-    toast.info("Conversation reset");
+    toast.info("New conversation started");
   };
 
   const handleCalculateSavings = async () => {
@@ -359,7 +546,63 @@ export default function AiAdvisor() {
 
           {/* TAB 1: MODERN AI COPILOT INTERFACE */}
           <TabsContent value="chat" className="pt-2 space-y-4">
-            <Card className="border border-slate-200 dark:border-slate-800 bg-card rounded-2xl shadow-sm overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Saved Conversation Sidebar */}
+              <Card className="lg:col-span-3 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
+                <CardHeader className="p-3.5 pb-2.5 flex flex-row items-center justify-between border-b border-border/60">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold">
+                    <History className="w-3.5 h-3.5 text-[#635BFF]" />
+                    <span>Conversations</span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleClearChat}
+                    className="h-7 px-2 text-xs gap-1 text-[#635BFF]"
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5" />
+                    New
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-2 max-h-[500px] overflow-y-auto space-y-1">
+                  {!user ? (
+                    <p className="text-[11px] text-muted-foreground p-2.5">
+                      Sign in to save conversation history and enable profile-aware answers.
+                    </p>
+                  ) : conversations.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground p-2.5">
+                      No saved conversations yet. Send a message to start a persistent thread.
+                    </p>
+                  ) : (
+                    conversations.map((conv) => (
+                      <div
+                        key={conv.id}
+                        className={`group flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs cursor-pointer transition-colors ${
+                          activeConversationId === conv.id
+                            ? "bg-[#635BFF]/10 text-[#635BFF] font-semibold"
+                            : "hover:bg-muted/60 text-muted-foreground hover:text-foreground"
+                        }`}
+                        onClick={() => handleLoadConversation(conv.id)}
+                      >
+                        <span className="truncate flex-1">{conv.title}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteConversation(conv.id);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 p-1 hover:text-destructive transition-opacity"
+                          title="Delete conversation"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-9 border border-slate-200 dark:border-slate-800 bg-card rounded-2xl shadow-sm overflow-hidden">
               {/* Header Bar */}
               <div className="p-4 sm:p-5 border-b border-border/60 bg-gradient-to-r from-slate-50 via-indigo-50/20 to-sky-50/20 dark:from-slate-900 dark:via-indigo-950/20 dark:to-slate-900 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
@@ -429,7 +672,37 @@ export default function AiAdvisor() {
                         }`}
                       >
                         {msg.sender === "ai" ? (
-                          <FormattedAiResponse content={msg.text} />
+                          <div className="space-y-3">
+                            {msg.toolCalls && msg.toolCalls.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pb-1">
+                                {msg.toolCalls.map((tc, ti) => (
+                                  <Badge
+                                    key={ti}
+                                    variant="outline"
+                                    className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1"
+                                    title={tc.summary}
+                                  >
+                                    <Wrench className="w-2.5 h-2.5" />
+                                    Engine: {tc.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                            <FormattedAiResponse content={msg.text || "..."} />
+                            {msg.citations && msg.citations.length > 0 && (
+                              <div className="pt-2 flex flex-wrap gap-1.5">
+                                {msg.citations.map((cit, ci) => (
+                                  <Badge
+                                    key={ci}
+                                    variant="secondary"
+                                    className="text-[10px] font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300"
+                                  >
+                                    {cit}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         ) : (
                           <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
                         )}
@@ -531,8 +804,21 @@ export default function AiAdvisor() {
                     <span className="hidden sm:inline text-xs font-semibold">Send</span>
                   </Button>
                 </form>
+
+                {user && (
+                  <div className="text-[11px] text-muted-foreground flex items-center justify-between pt-1">
+                    <span>
+                      Personal Profile & Verified Docs context:{" "}
+                      <strong>{consentUsed ? "Enabled (with consent)" : "Off or Pending"}</strong>
+                    </span>
+                    <Link to="/account/profile" className="text-[#635BFF] hover:underline">
+                      Manage AI Consent
+                    </Link>
+                  </div>
+                )}
               </CardContent>
             </Card>
+            </div>
           </TabsContent>
 
           {/* TAB 2: SAVINGS & EMERGENCY FUND STRATEGY */}

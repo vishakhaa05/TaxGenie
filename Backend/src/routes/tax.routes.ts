@@ -18,6 +18,7 @@ const optionalJwt = (req: Request, res: Response, next: NextFunction) => {
 
 // Phase 2 Pure Engine Endpoint (guest accessible)
 router.post("/calculate", TaxController.calculateTaxPure);
+router.post("/optimize", TaxController.simulateOptimization);
 
 // Existing endpoints
 router.get("/config", TaxController.getSlabConfig);

@@ -53,12 +53,44 @@ export interface RecalculateResponse {
   taxYear: string;
 }
 
+export interface DashboardRegimeBreakdown {
+  taxableIncome: number;
+  deductionsAndExemptions: number;
+  taxBeforeRebate: number;
+  rebate: number;
+  surcharge: number;
+  cess: number;
+  totalTax: number;
+}
+
 export interface DashboardSummaryData {
   isSample: boolean;
   isGuest: boolean;
   hasData: boolean;
   taxYear: string;
   userName?: string;
+  profileCompletion?: {
+    percent: number;
+    missingFields: string[];
+    employmentType: string;
+    ageCategory: string;
+    residentialStatus: string;
+  };
+  taxSummary?: {
+    hasCalculation: boolean;
+    grossIncome: number;
+    taxableIncome: number;
+    totalDeductions: number;
+    estimatedTaxLiability: number;
+    taxAlreadyPaid: number;
+    tdsPaid: number;
+    advanceTaxPaid: number;
+    netPayableOrRefund: number;
+    recommendedRegime: "new" | "old";
+    savings: number;
+    newRegime: DashboardRegimeBreakdown;
+    oldRegime: DashboardRegimeBreakdown;
+  };
   kpis: {
     estimatedTax: {
       value: number;

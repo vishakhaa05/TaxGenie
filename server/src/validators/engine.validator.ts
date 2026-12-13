@@ -6,6 +6,7 @@ export const taxCalculateSchema = z.object({
       message: "ageGroup must be one of: 'below60', 'senior', 'superSenior'",
     }),
   }),
+  residentialStatus: z.enum(["resident", "rnor", "nonResident"]).optional().default("resident"),
   salaryIncome: z
     .number({ required_error: "salaryIncome is required" })
     .int("salaryIncome must be a whole rupee integer")
@@ -16,6 +17,23 @@ export const taxCalculateSchema = z.object({
     .min(0, "otherIncome cannot be negative")
     .optional()
     .default(0),
+  incomeHeads: z
+    .object({
+      salary: z.number().int().min(0).optional(),
+      houseProperty: z.number().int().min(0).optional(),
+      business: z.number().int().min(0).optional(),
+      professional: z.number().int().min(0).optional(),
+      capitalGainsStcg: z.number().int().min(0).optional(),
+      capitalGainsLtcg: z.number().int().min(0).optional(),
+      interest: z.number().int().min(0).optional(),
+      dividend: z.number().int().min(0).optional(),
+      other: z.number().int().min(0).optional(),
+      foreign: z.number().int().min(0).optional(),
+    })
+    .optional(),
+  tdsPaid: z.number().int().min(0).optional().default(0),
+  advanceTaxPaid: z.number().int().min(0).optional().default(0),
+  includeSurcharge: z.boolean().optional().default(false),
   taxYear: z
     .string({ required_error: "taxYear is required" })
     .min(1, "taxYear cannot be empty"),
@@ -23,10 +41,14 @@ export const taxCalculateSchema = z.object({
     .object({
       sec80C: z.number().int().min(0).optional(),
       sec80CCD1B: z.number().int().min(0).optional(),
+      sec80CCD2: z.number().int().min(0).optional(),
       sec80D_selfFamily: z.number().int().min(0).optional(),
       sec80D_parents: z.number().int().min(0).optional(),
       parentsAreSenior: z.boolean().optional(),
       homeLoanInterest: z.number().int().min(0).optional(),
+      sec80E: z.number().int().min(0).optional(),
+      sec80G: z.number().int().min(0).optional(),
+      sec80TTA_TTB: z.number().int().min(0).optional(),
       hra: z
         .object({
           basicSalary: z.number().int().min(0),

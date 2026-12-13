@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { TaxService } from "../services/tax.service";
+import { TaxOptimizerService } from "../services/tax-optimizer.service";
 import { RulesService } from "../services/rules.service";
 import { taxCalculateSchema } from "../validators/engine.validator";
 import { compareRegimes } from "../engine/tax/compare";
@@ -80,6 +81,25 @@ export class TaxController {
       return res.status(200).json({
         success: true,
         data: comparison,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Stage 4 Deterministic Tax Optimiser Simulation: POST /api/tax/optimize
+   */
+  public static async simulateOptimization(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) {
+    try {
+      const result = await TaxOptimizerService.simulateOptimization(req.body || {});
+      return res.status(200).json({
+        success: true,
+        data: result,
       });
     } catch (error) {
       next(error);

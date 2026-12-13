@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
   Sparkles,
   Calculator,
@@ -9,9 +9,13 @@ import {
   ArrowRight,
   TrendingUp,
   Clock,
-  CheckCircle2,
-  AlertCircle,
   FileText,
+  UploadCloud,
+  Sliders,
+  CheckCircle2,
+  UserCheck,
+  IndianRupee,
+  Wallet,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -24,29 +28,39 @@ import {
   PieChart,
   Pie,
   Cell,
+  AreaChart,
+  Area,
 } from "recharts";
 import { useAuth } from "@/auth/useAuth";
 import { getDashboardSummaryApi, DashboardSummaryData } from "@/features/calculations/api";
 
+function formatINR(amount: number): string {
+  return `₹${new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 0,
+  }).format(Math.round(amount || 0))}`;
+}
+
 export default function Dashboard() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [activeTaxYear, setActiveTaxYear] = useState<string>("2026-27");
   const [dashboardData, setDashboardData] = useState<DashboardSummaryData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     async function fetchDashboard() {
       setIsLoading(true);
+      setErrorMsg(null);
       try {
         const res = await getDashboardSummaryApi(activeTaxYear);
         if (isMounted && res.data) {
           setDashboardData(res.data);
         }
-      } catch (err) {
-        console.error("Dashboard fetch error:", err);
+      } catch (err: any) {
+        if (isMounted) {
+          setErrorMsg(err?.message || "Unable to load your dashboard summary.");
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -57,7 +71,6 @@ export default function Dashboard() {
     };
   }, [user, activeTaxYear]);
 
-  // Determine user greeting
   const greeting = (() => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
@@ -65,339 +78,531 @@ export default function Dashboard() {
     return "Good evening";
   })();
 
-  const userName = user?.name ? user.name.split(" ")[0] : "Vishakha";
+  const displayName = user?.name
+    ? user.name.split(" ")[0]
+    : dashboardData?.userName
+    ? dashboardData.userName.split(" ")[0]
+    : null;
 
-  // Comparison Bar Chart Data (Old vs New across income slabs matching mockup)
-  const regimeComparisonData = [
-    { income: "₹5L", newTax: 0, oldTax: 0 },
-    { income: "₹7.5L", newTax: 0, oldTax: 26000 },
-    { income: "₹10L", newTax: 0, oldTax: 78000 },
-    { income: "₹12L", newTax: 97500, oldTax: 257400 },
-    { income: "₹15L", newTax: 104000, oldTax: 273000 },
-    { income: "₹20L", newTax: 208000, oldTax: 429000 },
+  const isRealUserData = Boolean(
+    user && dashboardData && dashboardData.hasData && !dashboardData.isSample
+  );
+  const taxSummary = isRealUserData ? dashboardData?.taxSummary : undefined;
+  const profileCompletion = dashboardData?.profileCompletion;
+
+  const quickActions = [
+    { label: "Calculate My Tax", href: "/income-tax", icon: Calculator },
+    { label: "Compare Tax Regimes", href: "/income-tax/result", icon: Sliders },
+    { label: "Ask AI Assistant", href: "/ai-advisor", icon: Sparkles },
+    { label: "Upload Form 16", href: "/tax-documents", icon: FileText },
+    { label: "Upload Tax Documents", href: "/tax-documents", icon: UploadCloud },
+    { label: "Create GST Invoice", href: "/invoices/new", icon: Receipt },
+    { label: "Check GST", href: "/gst", icon: IndianRupee },
+    { label: "Explore Tax Savings", href: "/tax-optimizer", icon: TrendingUp },
   ];
 
-  // Income Donut Data
-  const incomeDonutData = [
-    { name: "Salary", value: 80, color: "#10B981" },
-    { name: "Freelance", value: 15, color: "#34D399" },
-    { name: "Other", value: 5, color: "#A7F3D0" },
-  ];
+  const incomeDonutSegments = (() => {
+    const d = dashboardData?.charts?.incomeDonut;
+    if (!isRealUserData || !d || !d.hasData) return [];
+    return [
+      { name: "Salary", value: d.salary, color: "#635BFF" },
+      { name: "Business", value: d.business, color: "#172554" },
+      { name: "Capital Gains", value: d.capitalGains, color: "#8B7CFF" },
+      { name: "Other", value: d.other, color: "#16A34A" },
+    ].filter((s) => s.value > 0);
+  })();
 
-  // Upcoming Deadlines
-  const deadlines = [
-    { title: "Advance Tax Q4", date: "15 Mar", status: "Upcoming", color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
-    { title: "GSTR-1 Return", date: "11 Apr", status: "Due soon", color: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
-    { title: "ITR Filing", date: "31 Jul", status: "Annual", color: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" },
-  ];
+  const taxOverTimeData = (() => {
+    const t = dashboardData?.charts?.taxOverTime;
+    if (!isRealUserData || !t) return [];
+    return t.months.map((m, idx) => ({
+      month: m,
+      tax: t.currentYearData[idx] || 0,
+    }));
+  })();
 
-  // Recent Activity items
-  const recentActivities = [
-    { id: "1", type: "invoice", title: "Invoice INV-0012", date: "Today", amount: "₹45,000", status: "Paid", statusColor: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" },
-    { id: "2", type: "tax", title: "Tax Calculation FY26", date: "Yesterday", amount: "₹97,500", status: "Saved", statusColor: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300" },
-    { id: "3", type: "gst", title: "GST Rate: 18% Supply", date: "18 Nov", amount: "₹18,450", status: "Done", statusColor: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  const deadlinesPreview = [
+    { title: "GSTR-1 Outward Supplies", date: "11th Monthly", category: "GST" },
+    { title: "GSTR-3B Summary & Tax", date: "20th Monthly", category: "GST" },
+    { title: "ITR Filing (Non-Audit)", date: "31 Jul", category: "ITR" },
   ];
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-300">
-      {/* Top Greeting & Action Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 pb-12">
+      {/* Welcome Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            {greeting}, {userName}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {displayName ? `${greeting}, ${displayName}` : `${greeting}, welcome to TaxGenie`}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Overview of your income tax calculations, regime savings, and GST status.
+          <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400 mt-1">
+            Understand your taxes, compare regimes deterministically, and track GST compliance for FY {activeTaxYear}.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Tax Year Selector */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] text-xs font-bold shadow-xs">
-            <Calendar className="w-3.5 h-3.5 text-[#0B3B2C] dark:text-[#34D399]" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          {user && profileCompletion && (
+            <Link
+              to="/account/profile"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800 text-xs font-semibold text-[#172554] dark:text-slate-200 hover:border-[#635BFF] transition-colors"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-[#635BFF]" />
+              <span>Profile {profileCompletion.percent}% complete</span>
+            </Link>
+          )}
+
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800 text-xs font-semibold">
+            <Calendar className="w-3.5 h-3.5 text-[#635BFF]" />
             <select
+              aria-label="Select Financial Year"
               value={activeTaxYear}
               onChange={(e) => setActiveTaxYear(e.target.value)}
               className="bg-transparent text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
             >
-              <option value="2026-27" className="dark:bg-[#131F1C]">FY 2026-27 (New Rules)</option>
-              <option value="2025-26" className="dark:bg-[#131F1C]">FY 2025-26</option>
-              <option value="2024-25" className="dark:bg-[#131F1C]">FY 2024-25</option>
+              <option value="2026-27" className="dark:bg-[#101827]">FY 2026-27</option>
+              <option value="2025-26" className="dark:bg-[#101827]">FY 2025-26</option>
+              <option value="2024-25" className="dark:bg-[#101827]">FY 2024-25</option>
             </select>
           </div>
 
           <Link
             to="/income-tax"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0B3B2C] dark:bg-[#10B981] hover:opacity-95 shadow-sm transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#172554] hover:bg-[#1E3A8A] dark:bg-[#635BFF] dark:hover:bg-[#7C75FF] transition-colors shadow-xs"
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span>New calculation</span>
+            <span>Calculate Tax</span>
           </Link>
         </div>
       </div>
 
-      {/* Main Top Grid (Matching Screen 2 & Screen 3 in Mockup) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Deep Forest Green Hero Savings Card (7 cols) */}
-        <div className="lg:col-span-7 bg-[#0B3B2C] dark:bg-[#0D3B2E] rounded-3xl p-6 sm:p-8 text-white flex flex-col justify-between shadow-xl relative overflow-hidden">
-          <div className="space-y-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
-              Tax Regime Optimization
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-              You save ₹1,59,900 with the New regime
-            </h2>
-            <p className="text-xs sm:text-sm text-emerald-100/80">
-              Based on ₹12,00,000 salary & no deductions
-            </p>
-          </div>
-
-          {/* Visual Regime Comparison Bar */}
-          <div className="my-6 space-y-2">
-            <div className="flex justify-between text-xs font-bold">
-              <span className="text-emerald-300">New Regime (₹97,500)</span>
-              <span className="text-rose-300">Old Regime (₹2,57,400)</span>
-            </div>
-            <div className="w-full h-3 rounded-full bg-emerald-950/60 overflow-hidden flex">
-              <div className="bg-[#10B981] h-full" style={{ width: "27%" }} />
-              <div className="bg-[#F87171] h-full" style={{ width: "73%" }} />
-            </div>
-            <p className="text-[11px] text-emerald-200/70 text-right">
-              Old regime tax is 2.6x higher without ₹3.75L+ deductions
-            </p>
-          </div>
-
-          <div>
+      {/* Quick Actions Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+        {quickActions.map((action) => {
+          const Icon = action.icon;
+          return (
             <Link
-              to="/income-tax/result"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E5A823] hover:bg-[#C88F15] text-[#0B3B2C] font-extrabold text-xs shadow-md transition-all"
+              key={action.label}
+              to={action.href}
+              className="group p-3 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800 hover:border-[#635BFF] transition-all flex flex-col items-start gap-2 shadow-2xs"
             >
-              <span>See detailed breakdown</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <div className="p-2 rounded-lg bg-[#EEF2FF] dark:bg-[#172554] text-[#635BFF] dark:text-[#8B7CFF] group-hover:bg-[#635BFF] group-hover:text-white transition-colors">
+                <Icon className="w-4 h-4" />
+              </div>
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-snug">
+                {action.label}
+              </span>
             </Link>
-          </div>
-        </div>
-
-        {/* Right Column: 2 Metric Cards (5 cols) */}
-        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-6">
-          {/* Card 1: New regime tax ₹97,500 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] shadow-sm flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                New regime tax
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E6F5EE] dark:bg-[#132B23] text-[#064E3B] dark:text-[#34D399] border border-[#A7F3D0] dark:border-[#1E4638]">
-                Recommended
-              </span>
-            </div>
-            <div className="my-2">
-              <div className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                ₹97,500
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Effective tax rate: 8.1% of gross income
-              </p>
-            </div>
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
-              <span>Standard deduction</span>
-              <span className="font-bold text-slate-700 dark:text-slate-200">₹75,000 applied</span>
-            </div>
-          </div>
-
-          {/* Card 2: Advance tax due / tax saved ₹18,450 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] shadow-sm flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Advance tax due (Q4)
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                Due 15 Mar
-              </span>
-            </div>
-            <div className="my-2">
-              <div className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                ₹18,450
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Installment 4 of 4 for FY 2026-27
-              </p>
-            </div>
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
-              <span>Total calculated tax</span>
-              <span className="font-bold text-slate-700 dark:text-slate-200">₹97,500</span>
-            </div>
-          </div>
-        </div>
+          );
+        })}
       </div>
 
-      {/* Middle Chart: Old vs New regime across income brackets (Matching Mockup) */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Old vs New regime
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Compare tax cost for different income slabs
-            </p>
-          </div>
-          <div className="flex items-center gap-4 text-xs font-bold">
-            <span className="flex items-center gap-1.5 text-[#10B981]">
-              <span className="w-3 h-3 rounded-sm bg-[#10B981]" />
-              New regime
-            </span>
-            <span className="flex items-center gap-1.5 text-[#F87171]">
-              <span className="w-3 h-3 rounded-sm bg-[#F87171]" />
-              Old regime
-            </span>
-          </div>
+      {/* Loading State */}
+      {isLoading && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-32 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800 animate-pulse"
+            />
+          ))}
         </div>
+      )}
 
-        <div className="h-64 sm:h-72 w-full pt-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={regimeComparisonData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.5} />
-              <XAxis dataKey="income" tick={{ fontSize: 12, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
-              <YAxis
-                tick={{ fontSize: 11, fill: "#94A3B8" }}
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(val) => `₹${val / 1000}k`}
-              />
-              <Tooltip
-                formatter={(value: any) => [`₹${Number(value).toLocaleString("en-IN")}`, "Tax Payable"]}
-                contentStyle={{
-                  backgroundColor: "#0B3B2C",
-                  borderRadius: "12px",
-                  border: "none",
-                  color: "#fff",
-                  fontSize: "12px",
-                }}
-              />
-              <Bar dataKey="newTax" fill="#10B981" radius={[6, 6, 0, 0]} name="New Regime" />
-              <Bar dataKey="oldTax" fill="#F87171" radius={[6, 6, 0, 0]} name="Old Regime" />
-            </BarChart>
-          </ResponsiveContainer>
+      {/* Error State */}
+      {!isLoading && errorMsg && (
+        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-[#DC2626] dark:text-red-300">
+          {errorMsg}
         </div>
-      </div>
+      )}
 
-      {/* Bottom 3-Card Row (Matching Mockup) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Card 1: Upcoming deadlines */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <h4 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#0B3B2C] dark:text-[#34D399]" />
-              Upcoming deadlines
-            </h4>
-            <Link to="/deadlines" className="text-[11px] font-bold text-[#0B3B2C] dark:text-[#34D399] hover:underline">
-              View all
-            </Link>
-          </div>
+      {/* Onboarding Empty State (Zero invented financial numbers) */}
+      {!isLoading && !isRealUserData && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="rounded-2xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800 p-6 sm:p-8 shadow-xs"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-8 space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EEF2FF] dark:bg-[#172554] text-[#635BFF] dark:text-[#C7D2FE]">
+                <Sparkles className="w-3.5 h-3.5" />
+                {user ? "Complete Your First Assessment" : "No Login Required for Calculators"}
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                {user
+                  ? "Enter your income or upload Form 16 to generate your live tax summary"
+                  : "Calculate your Income Tax or GST in under 60 seconds"}
+              </h2>
+              <p className="text-sm text-[#64748B] dark:text-slate-400 leading-relaxed max-w-2xl">
+                TaxGenie never displays dummy tax balances on your dashboard. Once you run and save an income tax calculation or create a GST invoice, your real tax liability, regime savings, and charts appear here automatically.
+              </p>
 
-          <div className="space-y-3">
-            {deadlines.map((item, idx) => (
-              <div key={idx} className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{item.title}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-500 dark:text-slate-400">{item.date}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.color}`}>
-                    {item.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Card 2: Income split (Donut Chart) */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
-              Income split
-            </h4>
-            <span className="text-[11px] font-bold text-slate-400">Total ₹12.0L</span>
-          </div>
-
-          <div className="h-36 flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={incomeDonutData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={38}
-                  outerRadius={55}
-                  paddingAngle={4}
-                  dataKey="value"
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link
+                  to="/income-tax"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#635BFF] hover:bg-[#5249F5] text-white text-xs font-semibold transition-colors"
                 >
-                  {incomeDonutData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(val) => [`${val}%`, "Share"]}
-                  contentStyle={{
-                    backgroundColor: "#0B3B2C",
-                    borderRadius: "8px",
-                    border: "none",
-                    color: "#fff",
-                    fontSize: "11px",
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+                  <Calculator className="w-4 h-4" />
+                  <span>Calculate My Tax</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                {user ? (
+                  <Link
+                    to="/account/profile"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#F7F8FC] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:border-[#635BFF] transition-colors"
+                  >
+                    <UserCheck className="w-4 h-4 text-[#635BFF]" />
+                    <span>Set Up Tax Profile</span>
+                  </Link>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#F7F8FC] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:border-[#635BFF] transition-colors"
+                  >
+                    <span>Sign In to Save Progress</span>
+                  </Link>
+                )}
+              </div>
+            </div>
 
-          <div className="flex justify-center gap-4 text-[11px] font-bold text-slate-600 dark:text-slate-400">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
-              Salary (80%)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#34D399]" />
-              Freelance (15%)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#A7F3D0]" />
-              Other (5%)
-            </span>
+            <div className="lg:col-span-4 rounded-xl bg-[#172554] text-white p-5 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#C7D2FE]">
+                Quick Onboarding Checklist
+              </p>
+              <ul className="space-y-2.5 text-xs">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#8B7CFF] shrink-0" />
+                  <span>1. Choose Financial Year & Age Group</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#8B7CFF] shrink-0" />
+                  <span>2. Enter Salary / Business Income & 80C/80D</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#8B7CFF] shrink-0" />
+                  <span>3. Compare Regimes & Ask TaxGenie AI</span>
+                </li>
+              </ul>
+            </div>
           </div>
-        </div>
+        </motion.div>
+      )}
 
-        {/* Card 3: Recent activity */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#131F1C] border border-slate-200 dark:border-[#1E362E] shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <h4 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#0B3B2C] dark:text-[#34D399]" />
-              Recent activity
-            </h4>
-            <Link to="/history" className="text-[11px] font-bold text-[#0B3B2C] dark:text-[#34D399] hover:underline">
-              History
-            </Link>
-          </div>
+      {/* Real User Financial Overview (Only shown when real saved data exists) */}
+      {!isLoading && isRealUserData && dashboardData && (
+        <>
+          {taxSummary && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+                <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400">
+                  Total Annual Income
+                </span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {formatINR(taxSummary.grossIncome)}
+                </p>
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">
+                  Eligible deductions & exemptions: <span className="font-semibold tabular-nums">{formatINR(taxSummary.totalDeductions)}</span>
+                </p>
+              </div>
 
-          <div className="space-y-3">
-            {recentActivities.map((act) => (
-              <div key={act.id} className="flex items-center justify-between text-xs pb-2 border-b border-slate-100/60 dark:border-slate-800/60 last:border-none">
-                <div>
-                  <p className="font-bold text-slate-800 dark:text-slate-200">{act.title}</p>
-                  <p className="text-[10px] text-slate-400">{act.date}</p>
+              <div className="p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400">
+                    Estimated Taxable Income
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EEF2FF] dark:bg-[#172554] text-[#635BFF] dark:text-[#C7D2FE]">
+                    {taxSummary.recommendedRegime === "new" ? "New Regime" : "Old Regime"}
+                  </span>
                 </div>
-                <div className="text-right">
-                  <p className="font-black text-slate-900 dark:text-white">{act.amount}</p>
-                  <span className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-bold ${act.statusColor}`}>
-                    {act.status}
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {formatINR(taxSummary.taxableIncome)}
+                </p>
+                <p className="text-[11px] text-[#16A34A] mt-1 font-medium tabular-nums">
+                  Regime savings: {formatINR(taxSummary.savings)}
+                </p>
+              </div>
+
+              <div className="p-5 rounded-xl bg-[#172554] text-white border border-[#1E3A8A]">
+                <span className="text-xs font-semibold text-[#C7D2FE]">
+                  Estimated Tax Liability
+                </span>
+                <p className="text-2xl font-bold mt-1 tabular-nums">
+                  {formatINR(taxSummary.estimatedTaxLiability)}
+                </p>
+                <div className="flex items-center justify-between text-[11px] text-slate-200 mt-2 pt-2 border-t border-white/10 tabular-nums">
+                  <span>Paid (TDS + Adv): {formatINR(taxSummary.taxAlreadyPaid)}</span>
+                  <span className="font-semibold">
+                    {taxSummary.netPayableOrRefund >= 0
+                      ? `Payable: ${formatINR(taxSummary.netPayableOrRefund)}`
+                      : `Refund: ${formatINR(Math.abs(taxSummary.netPayableOrRefund))}`}
                   </span>
                 </div>
               </div>
-            ))}
+            </div>
+          )}
+
+          {/* GST KPI Row when user has invoices */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#64748B] dark:text-slate-400">
+                  GST Collected (This Month)
+                </span>
+                <Wallet className="w-4 h-4 text-[#635BFF]" />
+              </div>
+              <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+                {dashboardData.kpis.gstCalculated.formattedValue}
+              </p>
+              <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">
+                {dashboardData.kpis.gstCalculated.badgeText}
+              </p>
+            </div>
+
+            {taxSummary && (
+              <div className="md:col-span-2 p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Old vs New Regime Breakdown (Saved Calculation)
+                  </h3>
+                  <Link
+                    to="/income-tax/result"
+                    className="text-xs font-semibold text-[#635BFF] hover:underline"
+                  >
+                    Full breakdown →
+                  </Link>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] dark:border-slate-800 text-[#64748B] dark:text-slate-400">
+                        <th className="py-1.5 font-semibold">Component</th>
+                        <th className="py-1.5 font-semibold text-right">New Regime</th>
+                        <th className="py-1.5 font-semibold text-right">Old Regime</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 tabular-nums">
+                      <tr>
+                        <td className="py-1.5 text-slate-700 dark:text-slate-300">Taxable Income</td>
+                        <td className="py-1.5 text-right font-semibold">{formatINR(taxSummary.newRegime.taxableIncome)}</td>
+                        <td className="py-1.5 text-right font-semibold">{formatINR(taxSummary.oldRegime.taxableIncome)}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1.5 text-slate-700 dark:text-slate-300">Deductions & Exemptions</td>
+                        <td className="py-1.5 text-right">{formatINR(taxSummary.newRegime.deductionsAndExemptions)}</td>
+                        <td className="py-1.5 text-right">{formatINR(taxSummary.oldRegime.deductionsAndExemptions)}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1.5 text-slate-700 dark:text-slate-300">Cess & Surcharge</td>
+                        <td className="py-1.5 text-right">{formatINR(taxSummary.newRegime.cess + taxSummary.newRegime.surcharge)}</td>
+                        <td className="py-1.5 text-right">{formatINR(taxSummary.oldRegime.cess + taxSummary.oldRegime.surcharge)}</td>
+                      </tr>
+                      <tr className="font-bold text-slate-900 dark:text-white">
+                        <td className="py-1.5">Total Estimated Tax</td>
+                        <td className="py-1.5 text-right text-[#635BFF] dark:text-[#8B7CFF]">{formatINR(taxSummary.newRegime.totalTax)}</td>
+                        <td className="py-1.5 text-right">{formatINR(taxSummary.oldRegime.totalTax)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
+
+          {/* Charts Row from Real Saved Data */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 p-6 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Saved Regime Comparisons
+                  </h3>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400">
+                    Generated from your saved tax calculations
+                  </p>
+                </div>
+              </div>
+              {dashboardData.charts.regimeComparison.length > 0 ? (
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dashboardData.charts.regimeComparison} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" opacity={0.6} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                      <YAxis
+                        tick={{ fontSize: 11, fill: "#64748B" }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(val) => `₹${Math.round(val / 1000)}k`}
+                      />
+                      <Tooltip
+                        formatter={(val: any) => [formatINR(Number(val)), "Tax"]}
+                        contentStyle={{
+                          backgroundColor: "#101827",
+                          borderRadius: "8px",
+                          border: "1px solid #1E293B",
+                          color: "#fff",
+                          fontSize: "12px",
+                        }}
+                      />
+                      <Bar dataKey="newTax" fill="#635BFF" radius={[4, 4, 0, 0]} name="New Regime" />
+                      <Bar dataKey="oldTax" fill="#172554" radius={[4, 4, 0, 0]} name="Old Regime" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="h-52 flex flex-col items-center justify-center text-center text-xs text-[#64748B]">
+                  <p>No saved income tax calculations yet.</p>
+                  <Link to="/income-tax" className="text-[#635BFF] font-semibold mt-1 hover:underline">
+                    Run your first calculation →
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-5 p-6 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Income Distribution
+                </h3>
+                {incomeDonutSegments.length > 0 && (
+                  <span className="text-xs font-semibold text-[#64748B] tabular-nums">
+                    {formatINR(dashboardData.charts.incomeDonut.total)}
+                  </span>
+                )}
+              </div>
+              {incomeDonutSegments.length > 0 ? (
+                <>
+                  <div className="h-44">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={incomeDonutSegments}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={42}
+                          outerRadius={64}
+                          paddingAngle={3}
+                          dataKey="value"
+                        >
+                          {incomeDonutSegments.map((entry) => (
+                            <Cell key={entry.name} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(val: any) => [formatINR(Number(val)), "Amount"]}
+                          contentStyle={{
+                            backgroundColor: "#101827",
+                            borderRadius: "8px",
+                            border: "1px solid #1E293B",
+                            color: "#fff",
+                            fontSize: "12px",
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-3 text-xs pt-2">
+                    {incomeDonutSegments.map((seg) => (
+                      <span key={seg.name} className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: seg.color }} />
+                        {seg.name}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="h-52 flex items-center justify-center text-xs text-[#64748B]">
+                  Save a tax calculation to view your income split.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Monthly Trend + Recent Activity + Deadlines */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-4 p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
+                Tax Trend Across FY
+              </h3>
+              <div className="h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={taxOverTimeData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" opacity={0.5} />
+                    <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      formatter={(val: any) => [formatINR(Number(val)), "Tax"]}
+                      contentStyle={{
+                        backgroundColor: "#101827",
+                        borderRadius: "8px",
+                        border: "1px solid #1E293B",
+                        color: "#fff",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Area type="monotone" dataKey="tax" stroke="#635BFF" fill="#635BFF" fillOpacity={0.18} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#635BFF]" />
+                  Recent Activity
+                </h3>
+                <Link to="/history" className="text-xs font-semibold text-[#635BFF] hover:underline">
+                  View all
+                </Link>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-2">
+                {dashboardData.recentActivity.slice(0, 5).map((act) => (
+                  <Link
+                    key={act.id}
+                    to={act.route}
+                    className="py-2.5 flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-800/40 px-1 rounded transition-colors"
+                  >
+                    <div className="min-w-0 pr-3">
+                      <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{act.name}</p>
+                      <p className="text-[11px] text-[#64748B]">{act.date} • {act.badge}</p>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <p className="font-bold text-slate-900 dark:text-white">{formatINR(act.amount)}</p>
+                      <span className="text-[10px] font-semibold text-[#16A34A]">{act.status}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-3 p-5 rounded-xl bg-white dark:bg-[#101827] border border-[#E5E7EB] dark:border-slate-800">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#635BFF]" />
+                  Upcoming Deadlines
+                </h3>
+                <Link to="/deadlines" className="text-xs font-semibold text-[#635BFF] hover:underline">
+                  Calendar
+                </Link>
+              </div>
+              <div className="space-y-3 mt-3">
+                {deadlinesPreview.map((d) => (
+                  <div key={d.title} className="flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{d.title}</p>
+                      <p className="text-[11px] text-[#64748B]">{d.date}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EEF2FF] dark:bg-[#172554] text-[#172554] dark:text-[#C7D2FE]">
+                      {d.category}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

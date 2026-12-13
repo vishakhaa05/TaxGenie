@@ -1,7 +1,10 @@
-import { EngineValidationError } from "../shared/errors";
 import { formatINR } from "../shared/formatINR";
 import { roundHalfUp, roundToNearestTen } from "../shared/rounding";
 import { calculateSlabTax } from "./slabs";
+import { aggregateIncomeHeads } from "./taxableIncome";
+import { calculateSpecialRateTax } from "./specialRates";
+import { calculateSurcharge } from "./surcharge";
+import { calculateTaxSettlement } from "./settlement";
 import {
   TaxInput,
   TaxYearRules,
@@ -13,45 +16,31 @@ import {
 /**
  * Pure New Tax Regime calculator (Section 115BAC).
  * Slabs, limits, and thresholds come entirely from the rules object.
- * All internal arithmetic operates strictly on whole rupees.
+ * Supports multi-head income, employer NPS (80CCD(2)), special-rate capital gains,
+ * optional surcharge with marginal relief, and TDS/advance tax settlement.
  */
 export function calculateNewRegime(
   input: TaxInput,
   rules: TaxYearRules
 ): RegimeResult {
-  const { salaryIncome, otherIncome = 0 } = input;
+  const {
+    residentialStatus = "resident",
+    deductions,
+    tdsPaid = 0,
+    advanceTaxPaid = 0,
+    includeSurcharge = false,
+  } = input;
 
-  if (
-    typeof salaryIncome !== "number" ||
-    Number.isNaN(salaryIncome) ||
-    !Number.isFinite(salaryIncome) ||
-    salaryIncome < 0
-  ) {
-    throw new EngineValidationError(
-      `Salary income must be a non-negative finite number, got: ${salaryIncome}`,
-      "INVALID_SALARY_INCOME",
-      "salaryIncome"
-    );
-  }
-
-  if (
-    typeof otherIncome !== "number" ||
-    Number.isNaN(otherIncome) ||
-    !Number.isFinite(otherIncome) ||
-    otherIncome < 0
-  ) {
-    throw new EngineValidationError(
-      `Other income must be a non-negative finite number, got: ${otherIncome}`,
-      "INVALID_OTHER_INCOME",
-      "otherIncome"
-    );
-  }
+  const heads = aggregateIncomeHeads(input);
+  const salaryIncome = heads.salaryIncome;
+  const otherIncome = heads.ordinaryOtherIncome;
 
   const warnings: TaxWarning[] = [];
   const steps: TaxStep[] = [];
+  const deductionsApplied: Record<string, number> = {};
 
   // 1. Gross Income
-  const grossIncome = salaryIncome + otherIncome;
+  const grossIncome = heads.grossTotalIncome;
   steps.push({
     stepKey: "tax.step.grossIncome",
     value: grossIncome,
@@ -77,9 +66,30 @@ export function calculateNewRegime(
     descriptionParams: { limit: standardDeductionCap },
   });
 
-  // 3. Taxable Income
-  let taxableIncome = Math.max(0, grossIncome - standardDeductionApplied);
+  // 3. Employer NPS 80CCD(2) (Allowed under New Regime up to 14% of salary)
+  let sec80CCD2Applied = 0;
+  if (deductions?.sec80CCD2 && deductions.sec80CCD2 > 0 && salaryIncome > 0) {
+    const capPct = rules.newRegime.employerNpsPercentCap ?? 14;
+    const capAmt = Math.round((salaryIncome * capPct) / 100);
+    sec80CCD2Applied = Math.min(deductions.sec80CCD2, capAmt);
+    deductionsApplied["sec80CCD2"] = sec80CCD2Applied;
+    if (deductions.sec80CCD2 > capAmt) {
+      warnings.push({
+        code: "DEDUCTION_CAPPED",
+        params: { section: "80CCD(2)", entered: deductions.sec80CCD2, allowed: capAmt },
+      });
+    }
+  }
+
+  // 4. Taxable Income (ordinary slab income + special rate gains tracked separately for slab calc)
+  let ordinaryTaxableIncome = Math.max(
+    0,
+    heads.totalOrdinaryIncome - standardDeductionApplied - sec80CCD2Applied
+  );
+  let taxableIncome = ordinaryTaxableIncome + heads.stcgSpecialIncome + heads.ltcgSpecialIncome;
+
   if (rules.roundingToNearestTen) {
+    ordinaryTaxableIncome = roundToNearestTen(ordinaryTaxableIncome);
     taxableIncome = roundToNearestTen(taxableIncome);
   }
 
@@ -89,17 +99,16 @@ export function calculateNewRegime(
     formattedValue: formatINR(taxableIncome),
   });
 
-  // Surcharge warning for income > 50 Lakhs (not implemented in v1)
-  if (taxableIncome > 5000000) {
-    warnings.push({
-      code: "SURCHARGE_NOT_INCLUDED",
-      params: { threshold: 5000000 },
-    });
-  }
+  // 5. Slab Tax Calculation on ordinary income + Special Rate Tax on Capital Gains
+  const { totalTax: slabTax, breakdown: slabBreakdown } =
+    calculateSlabTax(ordinaryTaxableIncome, rules.newRegime.slabs);
 
-  // 4. Slab Tax Calculation
-  const { totalTax: taxBeforeRebate, breakdown: slabBreakdown } =
-    calculateSlabTax(taxableIncome, rules.newRegime.slabs);
+  const special = calculateSpecialRateTax(
+    heads.stcgSpecialIncome,
+    heads.ltcgSpecialIncome,
+    rules.specialRates
+  );
+  const taxBeforeRebate = slabTax + special.totalSpecialTax;
 
   steps.push({
     stepKey: "tax.step.slabTax",
@@ -107,32 +116,36 @@ export function calculateNewRegime(
     formattedValue: formatINR(taxBeforeRebate),
   });
 
-  // 5. Rebate u/s 87A and Marginal Relief
+  // 6. Rebate u/s 87A and Marginal Relief (resident individuals only, on normal slab income)
   const rebateConfig = rules.newRegime.rebate;
   let rebateApplied = 0;
   let marginalReliefApplied = 0;
   let taxAfterRebate = taxBeforeRebate;
 
-  if (taxableIncome <= rebateConfig.incomeLimit) {
-    // Zero tax payable when taxable income is within rebate threshold
-    rebateApplied = taxBeforeRebate;
-    taxAfterRebate = 0;
-    if (rebateApplied > 0) {
-      warnings.push({
-        code: "REBATE_APPLIED",
-        params: { amount: rebateApplied, limit: rebateConfig.incomeLimit },
-      });
-    }
-  } else if (rebateConfig.marginalRelief) {
-    // Marginal relief: tax payable before cess cannot exceed excess income over threshold
-    const excessIncome = taxableIncome - rebateConfig.incomeLimit;
-    if (taxBeforeRebate > excessIncome) {
-      marginalReliefApplied = taxBeforeRebate - excessIncome;
-      taxAfterRebate = excessIncome;
-      warnings.push({
-        code: "MARGINAL_RELIEF_APPLIED",
-        params: { relief: marginalReliefApplied, excessIncome },
-      });
+  if (residentialStatus === "resident") {
+    if (ordinaryTaxableIncome <= rebateConfig.incomeLimit && heads.stcgSpecialIncome === 0 && heads.ltcgSpecialIncome === 0) {
+      const maxAllowedRebate =
+        typeof rebateConfig.maxRebate === "number"
+          ? Math.min(slabTax, rebateConfig.maxRebate)
+          : slabTax;
+      rebateApplied = maxAllowedRebate;
+      taxAfterRebate = Math.max(0, taxBeforeRebate - rebateApplied);
+      if (rebateApplied > 0) {
+        warnings.push({
+          code: "REBATE_APPLIED",
+          params: { amount: rebateApplied, limit: rebateConfig.incomeLimit },
+        });
+      }
+    } else if (rebateConfig.marginalRelief && ordinaryTaxableIncome > rebateConfig.incomeLimit) {
+      const excessIncome = ordinaryTaxableIncome - rebateConfig.incomeLimit;
+      if (slabTax > excessIncome) {
+        marginalReliefApplied = slabTax - excessIncome;
+        taxAfterRebate = excessIncome + special.totalSpecialTax;
+        warnings.push({
+          code: "MARGINAL_RELIEF_APPLIED",
+          params: { relief: marginalReliefApplied, excessIncome },
+        });
+      }
     }
   }
 
@@ -156,8 +169,28 @@ export function calculateNewRegime(
     formattedValue: formatINR(taxAfterRebate),
   });
 
-  // 6. Health & Education Cess (4%)
-  const cess = roundHalfUp((taxAfterRebate * rules.cess) / 100);
+  // 7. Surcharge (when enabled) or High-Income Notice
+  let surcharge = 0;
+  if (taxableIncome > 5000000) {
+    if (includeSurcharge) {
+      const sc = calculateSurcharge(
+        taxableIncome,
+        taxAfterRebate,
+        "new",
+        rules.surchargeSlabs?.newRegime
+      );
+      surcharge = sc.surcharge;
+    } else {
+      warnings.push({
+        code: "SURCHARGE_NOT_INCLUDED",
+        params: { threshold: 5000000 },
+      });
+    }
+  }
+
+  // 8. Health & Education Cess (4%)
+  const taxPlusSurcharge = taxAfterRebate + surcharge;
+  const cess = roundHalfUp((taxPlusSurcharge * rules.cess) / 100);
   steps.push({
     stepKey: "tax.step.cess",
     value: cess,
@@ -165,8 +198,8 @@ export function calculateNewRegime(
     descriptionParams: { rate: rules.cess },
   });
 
-  // 7. Total Tax Liability
-  let totalTax = taxAfterRebate + cess;
+  // 9. Total Tax Liability
+  let totalTax = taxPlusSurcharge + cess;
   if (rules.roundingToNearestTen) {
     totalTax = roundToNearestTen(totalTax);
   }
@@ -177,26 +210,32 @@ export function calculateNewRegime(
     formattedValue: formatINR(totalTax),
   });
 
+  const settlement = calculateTaxSettlement(totalTax, tdsPaid, advanceTaxPaid);
   const effectiveRatePercent =
     grossIncome > 0
       ? Number(((totalTax / grossIncome) * 100).toFixed(2))
       : 0;
-
   const monthlyTax = roundHalfUp(totalTax / 12);
 
   return {
     regime: "new",
     grossIncome,
     standardDeductionApplied,
-    deductionsApplied: {},
+    deductionsApplied,
     taxableIncome,
     slabBreakdown,
     taxBeforeRebate,
+    specialRateTax: special.totalSpecialTax,
     rebateApplied,
     marginalReliefApplied,
     taxAfterRebate,
+    surcharge,
     cess,
     totalTax,
+    tdsPaid: settlement.tdsPaid,
+    advanceTaxPaid: settlement.advanceTaxPaid,
+    netTaxPayable: settlement.netTaxPayable,
+    refundDue: settlement.refundDue,
     effectiveRatePercent,
     monthlyTax,
     steps,

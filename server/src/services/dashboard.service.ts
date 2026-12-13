@@ -1,4 +1,15 @@
 import { listUserCalculations, listUserInvoices } from "../utils/localStore";
+import { getTaxProfileService } from "./tax-profile.service";
+
+export interface DashboardRegimeBreakdown {
+  taxableIncome: number;
+  deductionsAndExemptions: number;
+  taxBeforeRebate: number;
+  rebate: number;
+  surcharge: number;
+  cess: number;
+  totalTax: number;
+}
 
 export interface DashboardSummaryResponse {
   isSample: boolean;
@@ -6,6 +17,28 @@ export interface DashboardSummaryResponse {
   hasData: boolean;
   taxYear: string;
   userName?: string | undefined;
+  profileCompletion?: {
+    percent: number;
+    missingFields: string[];
+    employmentType: string;
+    ageCategory: string;
+    residentialStatus: string;
+  } | undefined;
+  taxSummary?: {
+    hasCalculation: boolean;
+    grossIncome: number;
+    taxableIncome: number;
+    totalDeductions: number;
+    estimatedTaxLiability: number;
+    taxAlreadyPaid: number;
+    tdsPaid: number;
+    advanceTaxPaid: number;
+    netPayableOrRefund: number;
+    recommendedRegime: "new" | "old";
+    savings: number;
+    newRegime: DashboardRegimeBreakdown;
+    oldRegime: DashboardRegimeBreakdown;
+  } | undefined;
   kpis: {
     estimatedTax: {
       value: number;
@@ -90,12 +123,24 @@ export async function getDashboardSummaryService(
     return getSampleDashboardSummary(normTaxYear);
   }
 
-  // Fetch all calculations and invoices for user
-  const { calculations: allCalcs } = await listUserCalculations(userId, { limit: 100 });
-  const { invoices: allInvoices } = await listUserInvoices(userId, { limit: 100 });
+  // Fetch all calculations, invoices, and tax profile for user
+  const [{ calculations: allCalcs }, { invoices: allInvoices }, taxProfile] = await Promise.all([
+    listUserCalculations(userId, { limit: 100 }),
+    listUserInvoices(userId, { limit: 100 }),
+    getTaxProfileService(userId),
+  ]);
 
   if (allCalcs.length === 0 && allInvoices.length === 0) {
-    return getEmptyDashboardSummary(normTaxYear);
+    const empty = getEmptyDashboardSummary(normTaxYear);
+    empty.userName = taxProfile.fullName || undefined;
+    empty.profileCompletion = {
+      percent: taxProfile.completionPercent,
+      missingFields: taxProfile.missingFields,
+      employmentType: taxProfile.employmentType,
+      ageCategory: taxProfile.ageCategory,
+      residentialStatus: taxProfile.residentialStatus,
+    };
+    return empty;
   }
 
   // Filter calculations by tax year
@@ -233,9 +278,11 @@ export async function getDashboardSummaryService(
 
   if (latestTaxCalc && latestTaxCalc.inputs) {
     const inp = latestTaxCalc.inputs;
-    const salary = Number(inp.incomeFromSalary || inp.grossSalary || 0);
-    const business = Number(inp.incomeFromBusiness || 0);
-    const other = Number(inp.incomeFromOtherSources || 0) + Number(inp.incomeFromHouseProperty || 0);
+    const salary = Number(inp.salaryIncome || inp.incomeFromSalary || inp.grossSalary || 0);
+    const business = Number(inp.businessIncome || inp.incomeFromBusiness || 0);
+    const other =
+      Number(inp.otherIncome || inp.incomeFromOtherSources || 0) +
+      Number(inp.housePropertyIncome || inp.incomeFromHouseProperty || 0);
     const cg =
       Number(inp.capitalGains?.shortTerm15 || 0) +
       Number(inp.capitalGains?.shortTerm20 || 0) +
@@ -318,11 +365,78 @@ export async function getDashboardSummaryService(
   mergedActivity.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const recentActivity = mergedActivity.slice(0, 8);
 
+  let taxSummary: DashboardSummaryResponse["taxSummary"] = undefined;
+  if (latestTaxCalc) {
+    const res = latestTaxCalc.result || {};
+    const newR = res.newRegime || {};
+    const oldR = res.oldRegime || {};
+    const chosen = recommendedRegime === "old" ? oldR : newR;
+    const grossIncome = Number(
+      latestTaxCalc.summary?.grossIncome ?? chosen.grossIncome ?? newR.grossIncome ?? 0
+    );
+    const taxableIncome = Number(chosen.taxableIncome ?? 0);
+    const totalDeductions = Math.max(0, grossIncome - taxableIncome);
+    const estimatedTaxLiability = Number(latestTaxCalc.summary?.bestTax ?? chosen.totalTax ?? 0);
+    const tdsPaid = Number(taxProfile?.tdsPaid ?? latestTaxCalc.inputs?.tdsPaid ?? 0);
+    const advanceTaxPaid = Number(
+      taxProfile?.advanceTaxPaid ?? latestTaxCalc.inputs?.advanceTaxPaid ?? 0
+    );
+    const taxAlreadyPaid = tdsPaid + advanceTaxPaid;
+    const netPayableOrRefund = estimatedTaxLiability - taxAlreadyPaid;
+
+    taxSummary = {
+      hasCalculation: true,
+      grossIncome,
+      taxableIncome,
+      totalDeductions,
+      estimatedTaxLiability,
+      taxAlreadyPaid,
+      tdsPaid,
+      advanceTaxPaid,
+      netPayableOrRefund,
+      recommendedRegime: (recommendedRegime as "new" | "old") || "new",
+      savings: taxSavings,
+      newRegime: {
+        taxableIncome: Number(newR.taxableIncome ?? 0),
+        deductionsAndExemptions: Math.max(
+          0,
+          Number(newR.grossIncome ?? grossIncome) - Number(newR.taxableIncome ?? 0)
+        ),
+        taxBeforeRebate: Number(newR.taxBeforeRebate ?? 0),
+        rebate: Number(newR.rebateApplied ?? 0),
+        surcharge: Number(newR.surcharge ?? 0),
+        cess: Number(newR.cess ?? 0),
+        totalTax: Number(newR.totalTax ?? (recommendedRegime === "new" ? bestTax : 0)),
+      },
+      oldRegime: {
+        taxableIncome: Number(oldR.taxableIncome ?? 0),
+        deductionsAndExemptions: Math.max(
+          0,
+          Number(oldR.grossIncome ?? grossIncome) - Number(oldR.taxableIncome ?? 0)
+        ),
+        taxBeforeRebate: Number(oldR.taxBeforeRebate ?? 0),
+        rebate: Number(oldR.rebateApplied ?? 0),
+        surcharge: Number(oldR.surcharge ?? 0),
+        cess: Number(oldR.cess ?? 0),
+        totalTax: Number(oldR.totalTax ?? (recommendedRegime === "old" ? bestTax : 0)),
+      },
+    };
+  }
+
   return {
     isSample: false,
     isGuest: false,
     hasData: true,
     taxYear: normTaxYear,
+    userName: taxProfile.fullName || undefined,
+    profileCompletion: {
+      percent: taxProfile.completionPercent,
+      missingFields: taxProfile.missingFields,
+      employmentType: taxProfile.employmentType,
+      ageCategory: taxProfile.ageCategory,
+      residentialStatus: taxProfile.residentialStatus,
+    },
+    taxSummary,
     kpis: {
       estimatedTax: {
         value: bestTax,

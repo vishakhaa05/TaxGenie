@@ -184,7 +184,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onToggleSidebar }) => {
                   className="flex items-center gap-2 p-1 pl-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   aria-label="User menu"
                 >
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0B3B2C] to-[#10B981] text-white font-bold text-xs flex items-center justify-center ring-2 ring-[#10B981]/20">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#172554] to-[#635BFF] text-white font-bold text-xs flex items-center justify-center ring-2 ring-[#635BFF]/25">
                     {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
                   </div>
                   <span className="hidden md:inline text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -237,7 +237,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onToggleSidebar }) => {
                 </Link>
                 <Link
                   to="/register"
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#0B3B2C] hover:bg-[#07261C] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#07261C] shadow-sm transition-all hover:shadow-md cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#172554] hover:bg-[#1E3A8A] dark:bg-[#635BFF] dark:hover:bg-[#7C75FF] text-white shadow-sm transition-all hover:shadow-md cursor-pointer"
                 >
                   {t("auth.signUp", "Sign Up")}
                 </Link>

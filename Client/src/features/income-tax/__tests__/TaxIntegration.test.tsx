@@ -295,4 +295,18 @@ describe("Tax Integration & Engine Calculation Scenarios", () => {
     expect(screen.getByText(/marginal relief protection/i)).toBeInTheDocument();
     expect(screen.getByText(/standard deduction rule/i)).toBeInTheDocument();
   });
+
+  it("Scenario 6: Renders /income-tax/result directly without parent WizardProvider cleanly", async () => {
+    setupFetchMock();
+    render(
+      <MemoryRouter initialEntries={["/income-tax/result"]}>
+        <Routes>
+          <Route path="/income-tax/result" element={<ResultPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/compare old vs new tax regimes/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /compare regimes/i })).toBeInTheDocument();
+  });
 });

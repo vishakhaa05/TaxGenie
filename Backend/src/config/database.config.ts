@@ -3,7 +3,7 @@ import { Env } from "./env.config";
 
 mongoose.set("bufferCommands", false);
 
-const connectDatabase = async () => {
+const connctDatabase = async () => {
   try {
     await mongoose.connect(Env.MONGO_URI, {
       serverSelectionTimeoutMS: 5000,
@@ -16,4 +16,4 @@ const connectDatabase = async () => {
   }
 };
 
-export default connectDatabase;
+export default connctDatabase;

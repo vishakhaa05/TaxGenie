@@ -2,12 +2,33 @@
   "taxYear": "2026-27",
   "financialYear": "2026-2027",
   "assessmentYear": "2027-2028",
-  "version": 1,
+  "effectiveDate": "2026-04-01",
+  "sourceReference": "Income Tax Act / Finance Act (verify against incometax.gov.in before statutory filing)",
+  "lastVerifiedDate": "2026-04-01",
+  "version": 2,
   "isActive": true,
   "cess": 4,
   "cessRate": 0.04,
   "roundingToNearestTen": false,
-  "notes": "Income Tax Act 2025 / Budget 2025 provisions. NOTE: These must be re-verified on incometax.gov.in and gst.gov.in before official production launch.",
+  "notes": "Income Tax Act 2025 / Budget 2025 provisions. NOTE: Re-verify on incometax.gov.in before statutory filing.",
+  "surchargeSlabs": {
+    "newRegime": [
+      { "threshold": 5000000, "rate": 10 },
+      { "threshold": 10000000, "rate": 15 },
+      { "threshold": 20000000, "rate": 25 }
+    ],
+    "oldRegime": [
+      { "threshold": 5000000, "rate": 10 },
+      { "threshold": 10000000, "rate": 15 },
+      { "threshold": 20000000, "rate": 25 },
+      { "threshold": 50000000, "rate": 37 }
+    ]
+  },
+  "specialRates": {
+    "stcg111ARate": 20,
+    "ltcg112ARate": 12.5,
+    "ltcg112AExemption": 125000
+  },
   "newRegime": {
     "slabs": [
       { "upTo": 400000, "rate": 0, "minIncome": 0, "maxIncome": 400000 },
@@ -19,6 +40,7 @@
       { "upTo": null, "rate": 30, "minIncome": 2400000, "maxIncome": null }
     ],
     "standardDeduction": 75000,
+    "employerNpsPercentCap": 14,
     "rebate": {
       "incomeLimit": 1200000,
       "maxRebate": "equal to tax payable up to the limit",
@@ -49,6 +71,7 @@
       ]
     },
     "standardDeduction": 50000,
+    "employerNpsPercentCap": 10,
     "rebate": {
       "incomeLimit": 500000,
       "maxRebate": 12500
@@ -66,7 +89,9 @@
         "normal": 25000,
         "senior": 50000
       },
-      "homeLoanInterestSelfOccupied": 200000
+      "homeLoanInterestSelfOccupied": 200000,
+      "sec80TTA": 10000,
+      "sec80TTB": 50000
     },
     "hra": {
       "metroPercent": 50,
@@ -78,11 +103,6 @@
     "supportedRates": [0, 5, 18, 40],
     "defaultRate": 18
   },
-  "gstRules": {
-    "supportedRates": [0, 5, 18, 40],
-    "defaultRate": 18,
-    "interState": "IGST",
-    "intraState": "CGST_SGST"
-  },
-  "surcharge": null
+  "lastUpdated": "2026-04-01",
+  "disclaimer": "Estimates only, consult a qualified Chartered Accountant before filing."
 }

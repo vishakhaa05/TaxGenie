@@ -1,5 +1,12 @@
 import { apiClient } from "@/app/api-client";
-import { AutoPulledDeductions, CalculateTaxInput, TaxComparisonResult, TaxSlabConfig } from "./taxType";
+import {
+  AutoPulledDeductions,
+  CalculateTaxInput,
+  OptimizeTaxPayload,
+  OptimizeTaxResponse,
+  TaxComparisonResult,
+  TaxSlabConfig,
+} from "./taxType";
 
 export const taxAPI = apiClient.injectEndpoints({
   endpoints: (builder) => ({
@@ -19,6 +26,13 @@ export const taxAPI = apiClient.injectEndpoints({
       }),
       invalidatesTags: ["tax"],
     }),
+    simulateTaxOptimization: builder.mutation<{ success: boolean; data: OptimizeTaxResponse }, OptimizeTaxPayload>({
+      query: (body) => ({
+        url: "/tax/optimize",
+        method: "POST",
+        body,
+      }),
+    }),
   }),
 });
 
@@ -27,4 +41,5 @@ export const {
   useAutoPullDeductionsQuery,
   useLazyAutoPullDeductionsQuery,
   useCalculateTaxComparisonMutation,
+  useSimulateTaxOptimizationMutation,
 } = taxAPI;

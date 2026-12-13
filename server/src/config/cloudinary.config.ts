@@ -2,8 +2,6 @@ import { v2 as cloudinary } from "cloudinary";
 import { CloudinaryStorage } from "multer-storage-cloudinary";
 import { Env } from "./env.config";
 import multer from "multer";
-import { BadRequestException } from "../utils/app-error";
-import { ErrorCodeEnum } from "../enums/error-code.enum";
 
 cloudinary.config({
   cloud_name: Env.CLOUDINARY_CLOUD_NAME,
@@ -14,13 +12,14 @@ cloudinary.config({
 const STORAGE_PARAMS = {
   folder: "images",
   allowed_formats: ["jpg", "png", "jpeg"],
-  resource_type: "image" as const,
+  rescource_type: "image" as const,
   quality: "auto:good" as const,
+  
 };
 
 const storage = new CloudinaryStorage({
   cloudinary,
-  params: () => ({
+  params: (req, file) => ({
     ...STORAGE_PARAMS,
   }),
 });
@@ -31,12 +30,7 @@ export const upload = multer({
   fileFilter: (_, file, cb) => {
     const isValid = /^image\/(jpe?g|png)$/.test(file.mimetype);
     if (!isValid) {
-      return cb(
-        new BadRequestException(
-          "Only JPG, JPEG, and PNG images are allowed",
-          ErrorCodeEnum.FILE_UPLOAD_ERROR
-        )
-      );
+      return;
     }
 
     cb(null, true);

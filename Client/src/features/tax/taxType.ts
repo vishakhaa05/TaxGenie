@@ -65,3 +65,59 @@ export interface TaxComparisonResult {
   taxSavings: number;
   summary: string;
 }
+
+export interface OptimizeTaxPayload {
+  taxYear?: string;
+  ageGroup?: "below60" | "senior" | "superSenior";
+  residentialStatus?: "resident" | "rnor" | "nonResident";
+  salaryIncome: number;
+  otherIncome?: number;
+  sec80C?: number;
+  sec80CCD1B?: number;
+  sec80CCD2?: number;
+  sec80D_selfFamily?: number;
+  sec80D_parents?: number;
+  parentsAreSenior?: boolean;
+  homeLoanInterest?: number;
+  hraExemption?: number;
+}
+
+export interface OptimizerRecommendation {
+  id: string;
+  title: string;
+  category: "Tax Deduction" | "Tax Exemption" | "General Financial Suggestion";
+  appliesInNewRegime: boolean;
+  reason: string;
+  currentFinancialSituation: string;
+  suggestedAction: string;
+  eligibilityConditions: string;
+  applicableLimit: string;
+  currentValue: number;
+  suggestedValue: number;
+  additionalContribution: number;
+  estimatedTaxImpact: number;
+  assumptions: string[];
+  reference: string;
+}
+
+export interface ScenarioSimulationRow {
+  id: string;
+  label: string;
+  description: string;
+  newRegimeTax: number;
+  oldRegimeTax: number;
+  bestRegime: "new" | "old" | "same";
+  bestTax: number;
+  savingsVsBaseline: number;
+}
+
+export interface OptimizeTaxResponse {
+  financialYear: string;
+  bestRegimeAfterOptimization: "new" | "old" | "same";
+  baselineBestTax: number;
+  optimizedBestTax: number;
+  maxPotentialSavings: number;
+  scenarios: ScenarioSimulationRow[];
+  recommendations: OptimizerRecommendation[];
+  disclaimer: string;
+}

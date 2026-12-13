@@ -1,4 +1,5 @@
 export type AgeGroup = "below60" | "senior" | "superSenior";
+export type ResidentialStatus = "resident" | "rnor" | "nonResident";
 
 export type SalaryPeriod = "yearly" | "monthly";
 
@@ -72,20 +73,42 @@ export interface HraInput {
   isMetro: boolean;
 }
 
+export interface IncomeHeadsInput {
+  salary?: number;
+  houseProperty?: number;
+  business?: number;
+  professional?: number;
+  capitalGainsStcg?: number;
+  capitalGainsLtcg?: number;
+  interest?: number;
+  dividend?: number;
+  other?: number;
+  foreign?: number;
+}
+
 export interface TaxDeductionsInput {
   sec80C?: number;
   sec80CCD1B?: number;
+  sec80CCD2?: number;
   sec80D_selfFamily?: number;
   sec80D_parents?: number;
   parentsAreSenior?: boolean;
   homeLoanInterest?: number;
+  sec80E?: number;
+  sec80G?: number;
+  sec80TTA_TTB?: number;
   hra?: HraInput;
 }
 
 export interface TaxInput {
   ageGroup: AgeGroup;
+  residentialStatus?: ResidentialStatus;
   salaryIncome: number;
   otherIncome?: number;
+  incomeHeads?: IncomeHeadsInput;
+  tdsPaid?: number;
+  advanceTaxPaid?: number;
+  includeSurcharge?: boolean;
   taxYear: string;
   deductions?: TaxDeductionsInput;
 }
@@ -125,11 +148,17 @@ export interface RegimeResult {
   taxableIncome: number;
   slabBreakdown: SlabBreakdownItem[];
   taxBeforeRebate: number;
+  specialRateTax?: number;
   rebateApplied: number;
   marginalReliefApplied: number;
   taxAfterRebate: number;
+  surcharge?: number;
   cess: number;
   totalTax: number;
+  tdsPaid?: number;
+  advanceTaxPaid?: number;
+  netTaxPayable?: number;
+  refundDue?: number;
   effectiveRatePercent: number;
   monthlyTax: number;
   steps: TaxStep[];

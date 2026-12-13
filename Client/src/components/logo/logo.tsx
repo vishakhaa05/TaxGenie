@@ -37,8 +37,8 @@ export const Logo: React.FC<LogoProps> = ({
 
   const getTextColor = () => {
     if (theme === "dark") return "text-white";
-    if (theme === "light") return "text-[#0B3B2C]";
-    return "text-[#0B3B2C] dark:text-white";
+    if (theme === "light") return "text-[#172554]";
+    return "text-[#172554] dark:text-white";
   };
 
   const getSubtitleColor = () => {
@@ -49,19 +49,19 @@ export const Logo: React.FC<LogoProps> = ({
 
   const getBadgeStyle = () => {
     if (theme === "dark") {
-      return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
+      return "bg-[#635BFF]/20 text-[#C7D2FE] border-[#635BFF]/40";
     }
     if (theme === "light") {
-      return "bg-[#E6F5EE] text-[#064E3B] border-[#A7F3D0]";
+      return "bg-[#EEF2FF] text-[#172554] border-[#C7D2FE]";
     }
-    return "bg-[#E6F5EE] dark:bg-emerald-500/20 text-[#064E3B] dark:text-emerald-300 border-[#A7F3D0] dark:border-emerald-500/30";
+    return "bg-[#EEF2FF] dark:bg-[#635BFF]/20 text-[#172554] dark:text-[#C7D2FE] border-[#C7D2FE] dark:border-[#635BFF]/40";
   };
 
   const content = (
     <>
-      {/* 3D Luminous Sphere / Orb with Forest Green & Emerald Gradients matching Mockup */}
+      {/* 3D Luminous Fintech Orb in Navy & Indigo */}
       <div
-        className={`${iconSizes[size]} rounded-full relative p-0.5 shrink-0 group-hover:scale-105 transition-transform duration-200 shadow-md shadow-emerald-500/20`}
+        className={`${iconSizes[size]} rounded-full relative p-0.5 shrink-0 group-hover:scale-105 transition-transform duration-200 shadow-md shadow-[#635BFF]/25`}
       >
         <svg
           viewBox="0 0 40 40"
@@ -70,61 +70,49 @@ export const Logo: React.FC<LogoProps> = ({
           className="w-full h-full drop-shadow-xs"
         >
           <defs>
-            {/* Outer Orb Gradient: Emerald to Forest Green */}
             <linearGradient id={orbGradientId} x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#34D399" />
-              <stop offset="45%" stopColor="#10B981" />
-              <stop offset="100%" stopColor="#0B3B2C" />
+              <stop offset="0%" stopColor="#8B7CFF" />
+              <stop offset="48%" stopColor="#635BFF" />
+              <stop offset="100%" stopColor="#172554" />
             </linearGradient>
 
-            {/* Inner Crescent Glow for 3D depth */}
             <radialGradient id={orbGlowId} cx="14" cy="14" r="18" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-              <stop offset="50%" stopColor="#A7F3D0" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#0B3B2C" stopOpacity="0" />
+              <stop offset="50%" stopColor="#C7D2FE" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#172554" stopOpacity="0" />
             </radialGradient>
 
-            {/* Bottom shadow curve */}
             <linearGradient id={bottomShadowId} x1="20" y1="20" x2="20" y2="38" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#0B3B2C" stopOpacity="0" />
-              <stop offset="100%" stopColor="#051E16" stopOpacity="0.7" />
+              <stop offset="0%" stopColor="#172554" stopOpacity="0" />
+              <stop offset="100%" stopColor="#101827" stopOpacity="0.75" />
             </linearGradient>
           </defs>
 
-          {/* Base Orb */}
           <circle cx="20" cy="20" r="18" fill={`url(#${orbGradientId})`} />
-
-          {/* Bottom shadow overlay for sphere depth */}
           <circle cx="20" cy="20" r="18" fill={`url(#${bottomShadowId})`} />
-
-          {/* Top-left specular crescent highlight */}
           <circle cx="16" cy="16" r="14" fill={`url(#${orbGlowId})`} opacity="0.65" />
 
-          {/* Central Genie Sparkle / 4-point Star */}
           <path
             d="M20 10 C20 15 15 20 10 20 C15 20 20 25 20 30 C20 25 25 20 30 20 C25 20 20 15 20 10 Z"
             fill="#FFFFFF"
             opacity="0.95"
           />
-          <circle cx="20" cy="20" r="2" fill="#10B981" />
+          <circle cx="20" cy="20" r="2" fill="#635BFF" />
         </svg>
       </div>
 
-      {/* Brand Typography */}
       {showText && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
-            <span
-              className={`${textSizes[size]} font-black tracking-tight ${getTextColor()}`}
-            >
+            <span className={`${textSizes[size]} font-extrabold tracking-tight ${getTextColor()}`}>
               TaxGenie
             </span>
             <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md border uppercase tracking-wide ${getBadgeStyle()}`}>
-              IN
+              AI
             </span>
           </div>
           <span className={`text-[10px] font-medium tracking-tight ${getSubtitleColor()}`}>
-            FY 2026-27 Edition
+            Indian Tax & GST Workspace
           </span>
         </div>
       )}

@@ -9,48 +9,58 @@ interface CacheEntry {
   expiresAt: number;
 }
 
-// In-memory cache with TTL (5 minutes)
 const RULES_CACHE = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
+const SEED_FILE_BY_YEAR: Record<string, string> = {
+  "2026-27": "taxRulesFY2026_27.json",
+  "2025-26": "taxRulesFY2025_26.json",
+  "2024-25": "taxRulesFY2024_25.json",
+};
+
 export class RulesService {
   /**
-   * Normalizes tax year string (e.g., "2026-27", "2026-2027", "FY2026-27") into standard "2026-27".
+   * Normalizes tax year string (e.g., "2026-27", "2026-2027", "FY2025-26") into "YYYY-YY".
    */
   public static normalizeTaxYear(rawYear: string): string {
     if (!rawYear || typeof rawYear !== "string") return "";
     const clean = rawYear.trim().replace(/^FY\s*/i, "").replace(/_/g, "-");
-    if (clean === "2026-2027" || clean === "2026-27") {
-      return "2026-27";
-    }
+    if (clean === "2026-2027" || clean === "2026-27") return "2026-27";
+    if (clean === "2025-2026" || clean === "2025-26") return "2025-26";
+    if (clean === "2024-2025" || clean === "2024-25") return "2024-25";
     return clean;
   }
 
-  /**
-   * Loads seed rules from JSON file as standard fallback.
-   */
   public static getSeedRules(normalizedYear: string): TaxYearRules | null {
-    if (normalizedYear === "2026-27") {
-      try {
-        const filePath = path.join(__dirname, "../seed/taxRulesFY2026_27.json");
-        const content = fs.readFileSync(filePath, "utf-8");
-        return JSON.parse(content) as TaxYearRules;
-      } catch (err) {
-        console.error("Could not read taxRulesFY2026_27.json seed file:", err);
+    const fileName = SEED_FILE_BY_YEAR[normalizedYear];
+    if (!fileName) return null;
+
+    const candidatePaths = [
+      path.join(__dirname, "../seed", fileName),
+      path.join(__dirname, "../../../src/seed", fileName),
+      path.join(process.cwd(), "src/seed", fileName),
+      path.join(process.cwd(), "Backend/src/seed", fileName),
+    ];
+
+    for (const filePath of candidatePaths) {
+      if (fs.existsSync(filePath)) {
+        try {
+          const content = fs.readFileSync(filePath, "utf-8");
+          return JSON.parse(content) as TaxYearRules;
+        } catch (err) {
+          console.error(`Could not read ${fileName} seed file at ${filePath}:`, err);
+        }
       }
     }
+
+    console.error(`Could not locate ${fileName} in candidate paths.`);
     return null;
   }
 
-  /**
-   * Loads rules by tax year. First checks in-memory cache, then DB, then seed file.
-   * Returns null if the tax year is not supported.
-   */
   public static async getRulesForYear(taxYear: string): Promise<TaxYearRules | null> {
     const normalized = this.normalizeTaxYear(taxYear);
     if (!normalized) return null;
 
-    // 1. Check in-memory cache
     const now = Date.now();
     const cached = RULES_CACHE.get(normalized);
     if (cached && cached.expiresAt > now) {
@@ -59,18 +69,14 @@ export class RulesService {
 
     let rules: TaxYearRules | null = null;
 
-    // 2. Check DB if connected
     if (mongoose.connection.readyState === 1) {
       try {
+        const longYear = normalized.replace(/-(\d{2})$/, "-20$1");
         const dbDoc = await TaxSlabConfigModel.findOne({
-          $or: [
-            { financialYear: normalized },
-            { financialYear: "2026-2027" },
-          ],
+          $or: [{ financialYear: normalized }, { financialYear: longYear }],
         }).lean();
 
         if (dbDoc && (dbDoc as any).newRegime?.slabs) {
-          // If DB record has full engine format, use it; otherwise augment with seed
           const seed = this.getSeedRules(normalized);
           if (seed) {
             rules = {
@@ -84,13 +90,11 @@ export class RulesService {
       }
     }
 
-    // 3. Fallback to seed file
     if (!rules) {
       rules = this.getSeedRules(normalized);
     }
 
     if (rules) {
-      // Save to cache
       RULES_CACHE.set(normalized, {
         rules,
         expiresAt: now + CACHE_TTL_MS,
@@ -100,9 +104,6 @@ export class RulesService {
     return rules;
   }
 
-  /**
-   * Clears in-memory rules cache (useful for testing or after updating rules).
-   */
   public static clearCache(): void {
     RULES_CACHE.clear();
   }

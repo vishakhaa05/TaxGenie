@@ -1,104 +1,78 @@
-# 🧞 TaxGenie — Complete AI-Powered Financial & Tax Operating System
+# 🧞 TaxGenie AI — Indian Tax, GST & Financial Intelligence Platform
 
-**TaxGenie** is an enterprise-grade, full-stack financial SaaS platform designed for individuals, salaried employees, freelancers, and small businesses. It combines real-time transaction tracking, automated receipt scanning (OCR), Indian Income Tax regime optimization (Old vs New), AI-powered financial advisory, cash flow forecasting, business GST analytics, and automated monthly financial report delivery.
+**TaxGenie AI** is a full-stack MERN + TypeScript + Vite platform for Indian Income Tax planning, deterministic tax computation, document extraction & verification, GST invoicing, GSTR-2B ITC reconciliation, Capital Gains tracking, TDS credit management, and financial reporting.
 
 ---
 
-## ✨ Features Overview
+## ✨ Implemented Features
 
-### 🏛️ 1. Tax Optimizer Center (`/tax-optimizer`)
-* **Old vs. New Regime Comparison**: Real-time side-by-side computation of tax liability, standard deduction, 80C, 80D, HRA, Home Loan interest, 87A rebate, and 4% cess.
-* **Auto-Pull Deductions**: Auto-extracts eligible tax deduction transactions directly from your database history.
-* **Dynamic Slabs**: Source of truth calculations powered by backend `TaxSlabConfigModel` for FY 2026-2027 (AY 2027-2028).
+### 🏛️ 1. Income Tax Engine & Optimiser (`/income-tax`, `/tax-optimizer`)
+* **Multi-Year Versioned Tax Rules (`2026-27`, `2025-26`, `2024-25`)**: Version-controlled statutory slabs, standard deductions, rebates (Section 87A + marginal relief), surcharge + marginal relief, 4% health & education cess, and residential status checks (`resident`, `rnor`, `nonResident`).
+* **9-Head Income & Full Deductions**: Supports Salary, House Property, Business, Professional, STCG (111A), LTCG (112A), Interest, Dividend, Foreign income, plus Sections `80C`, `80CCD(1B)`, `80CCD(2)` (both regimes), `80D`, `80E`, `80G`, `80TTA/80TTB`, `24(b)`, and `10(13A)` HRA.
+* **Intelligent Tax Optimiser**: Interactive what-if sliders running deterministic re-calculations across baseline and alternative deduction scenarios with structured eligibility cards and official tax citations.
 
-### 🤖 2. TaxGenie AI Financial Advisor (`/ai-advisor`)
-* **Interactive Gemini AI Chatbot**: Financial assistant analyzing 30-day transaction history without exposing private API keys.
-* **Spending Anomaly Alerts**: Automatic warning system detecting single expenses exceeding 2.5x category averages.
-* **Emergency Fund & Savings Advisor**: Calculates 6-month emergency fund deficit and monthly asset allocation across risk profiles (`CONSERVATIVE`, `MODERATE`, `AGGRESSIVE`).
-* **Investment Education 101**: Teaches core concepts (Index Funds, FDs, PPF, NPS, ELSS) with educational disclaimers.
+### 🤖 2. AI Tax Assistant (`/ai-advisor`)
+* **Gemini Tool/Function Calling (`@google/genai`)**: Server-side integration calling TaxGenie's deterministic Income Tax, GST, and Statutory Deadlines engines instead of free-form LLM math.
+* **Streaming & Persistent Threads**: Real-time SSE streaming chat with multi-turn MongoDB/local persistence, rule citations, copy/new-chat controls, and explicit `aiDocumentConsent` privacy gating.
 
-### 🏢 3. Business Finance Command Center (`/business`)
-* **SMB & Freelancer Mode**: Revenue, Vendor Expenses, Pre-tax Net Profit, and Claimable GST Input Tax Credit tracking.
-* **Client / Vendor Analytics**: Client & vendor ledger management.
+### 📂 3. Document Intelligence (`/tax-documents`)
+* **Multi-Format Upload**: Drag-and-drop PDF, JPG, JPEG, PNG, CSV, XLS, and XLSX (10 MB max) with file signature verification and SHA-256 duplicate detection.
+* **Human-in-the-Loop Verification**: Extraction pipeline tracks status (`uploading → processing → extracting → validating → review_required → completed`) and always requires user review/confirmation before syncing verified TDS or salary figures.
 
-### 📈 4. Financial Health & Cash Flow Forecasting (`/forecasting`)
-* **TaxGenie Health Score**: 0-100 algorithm evaluating Savings Rate, Expense Control, Emergency Liquidity, and Recurring Obligation Stability.
-* **7/30/90-Day Cash Flow Projections**: Anticipates expected inflows, outflows, and projected balances.
+### 🧾 4. GST Workspace, Invoicing & ITC Reconciliation (`/gst`, `/gst/dashboard`, `/gst/reconciliation`, `/invoices`)
+* **Integer-Paise GST Engine**: Exact CGST+SGST / IGST calculations (0%, 5%, 18%, 40%), GSTIN Mod-36 checksum validation, sequential PDF tax invoices / bills of supply, customer ledger, and CSV export.
+* **Sales & Purchase Registers + GSTR-2B Reconciliation**: Normalizes invoice numbers, identifies exact matches, partial value/tax mismatches, missing-in-2B/missing-in-books items, and duplicates — separating suggested matches from user-confirmed ITC claims.
+* **HSN/SAC Helper**: Advisory lookup clearly flagged as non-authoritative for manual verification.
 
-### 📁 5. Tax Documents Vault (`/tax-documents`)
-* Encrypted user document storage organized by sections (`80C`, `80D`, `HRA`, `Home Loan`, `Salary / Form 16`, `Business Expenses`).
-
-### 💳 6. 7-Day Free Trial & Subscription Management (`/settings/billing`)
-* Automatic 7-day free trial initialization upon user sign-up with live days-remaining timer.
-* Upgrades to Pro (₹499/mo) or Business (₹1,499/mo) plans.
+### 📈 5. Capital Gains, TDS & Reports (`/capital-gains`, `/tds`, `/reports`)
+* **Capital Gains & VDA**: Asset-class holding period rules (Equity 111A/112A with ₹1.25L exemption, Property, Debt MF, F&O, and VDA u/s 115BBH 30% flat with disallowed loss set-off) + STCL/LTCL carry-forward.
+* **TDS Credit Reconciliation**: Tracks Section 192/194A/194C/194I/194J/194S deductions, validates TAN format, compares Form 26AS credits, and syncs confirmed credits to Tax Profile.
+* **Comprehensive Exports**: Compiles saved Tax Profile, Income Tax computations, Capital Gains, TDS, GST summary, and document status into downloadable **PDF**, **CSV** (formula-injection protected), and **XLSX** workbooks.
 
 ---
 
 ## 🛠️ Technology Stack
-
-* **Frontend**: React 19, Vite, TypeScript, Redux Toolkit, RTK Query, Redux Persist, Tailwind CSS, Radix UI, Recharts, Lucide Icons, React Router v7.
-* **Backend**: Node.js, Express 5, TypeScript, MongoDB (Mongoose ODM), Passport.js JWT Authentication, Google GenAI SDK (`@google/genai`), Cloudinary, Resend, Node-Cron.
-* **DevOps**: Docker, Docker Compose, Nginx, GitHub Actions CI/CD workflows.
+* **Frontend**: React 19, Vite 6, TypeScript, Redux Toolkit / RTK Query, React Router v7, Tailwind CSS, Radix UI, Recharts, Framer Motion, Vitest.
+* **Backend**: Node.js, Express 5, TypeScript, MongoDB (Mongoose ODM + local JSON store fallback), JWT + httpOnly Cookie + CSRF Middleware, `@google/genai`, `pdfkit`, `pdf-parse`, `xlsx`, `zod`, `helmet`, `express-rate-limit`, Vitest + Supertest.
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Setup & Running Locally
 
 ### Prerequisites
 * Node.js v20+
-* MongoDB database (Local or MongoDB Atlas)
+* MongoDB (optional locally; automatic isolated JSON persistence fallback activates if `MONGO_URI` is offline)
 
-### Local Environment Setup
+### Environment Variables
+Copy `Backend/.env.example` to `Backend/.env` and `Client/.env.example` to `Client/.env`:
+- **Backend required/optional keys**: `PORT`, `BASE_PATH`, `MONGO_URI` / `MONGODB_URI`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `FRONTEND_ORIGIN`, `SMTP_*` / `RESEND_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLOUDINARY_*`.
+- **Client keys**: `VITE_API_URL`, `VITE_REDUX_PERSIST_SECRET_KEY`.
 
-1. **Clone Repository & Install Dependencies**:
-   ```bash
-   # Backend Setup
-   cd Backend
-   npm install
-
-   # Frontend Setup
-   cd ../Client
-   npm install
-   ```
-
-2. **Configure Environment Variables**:
-   * Copy `Backend/.env.example` to `Backend/.env` and update credentials.
-   * Copy `Client/.env.example` to `Client/.env`.
-
-3. **Run Application**:
-   * **Start Backend Server**:
-     ```bash
-     cd Backend
-     npm run dev
-     ```
-   * **Start Client Server**:
-     ```bash
-     cd Client
-     npm run dev
-     ```
-   * Open `http://localhost:5173` in your browser.
-
----
-
-## 🐳 Docker Deployment
-
-Run the entire application stack in containerized environment:
-
+### Install & Run
 ```bash
-docker-compose up --build
+# 1. Backend
+cd Backend
+npm install
+npm run dev
+
+# 2. Frontend
+cd ../Client
+npm install --legacy-peer-deps
+npm run dev
 ```
-* Client will be available at `http://localhost:5173`
-* Backend API will be available at `http://localhost:8000/api`
+
+### Build & Test Verification
+```bash
+# Backend type-check & test suite
+cd Backend
+npm run build && npm test
+
+# Frontend type-check, production bundle & test suite
+cd Client
+npm run build && npm test
+```
 
 ---
 
-## 🔒 Security & Privacy
-
-* **Ownership Verification**: All financial queries enforce strict `userId` scoping on server side.
-* **API Secret Protection**: Gemini, Cloudinary, Resend, and JWT secrets remain strictly server-side.
-* **Stateless Authentication**: JWT tokens signed with HS256 algorithm and passport bearer extraction.
-
----
-
-## 📄 License
-ISC License © TaxGenie Platform
+## ⚠️ Compliance & Scope Notice
+TaxGenie AI provides **computational estimates and educational decision support** based on versioned statutory rules. **Consult a qualified Chartered Accountant before formal filing.** Official ITR submission (Income Tax e-Filing portal), GSTR-1/3B/2B portal filing (GSTN APIs), and quarterly Form 24Q/26Q TRACES submissions require authorized government portal integration and are not performed directly by this application.
