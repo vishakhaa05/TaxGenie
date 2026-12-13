@@ -51,7 +51,7 @@ export const CustomersPage: React.FC = () => {
       setLoading(true);
       const res = await getCustomers(q);
       if (res.success && res.data) {
-        setCustomers(res.data);
+        setCustomers(Array.isArray(res.data) ? res.data : []);
       }
     } catch {
       toast.error(t("invoices.failedToLoadCustomers", "Failed to load customers"));

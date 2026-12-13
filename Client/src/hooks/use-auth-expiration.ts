@@ -38,7 +38,7 @@ const useAuthExpiration = () => {
       }
     };
 
-    if (accessToken && expiresAt) {
+    if (accessToken && accessToken !== "cookie_managed" && expiresAt) {
       const currentTime = Date.now();
       const timeUntilExpiration = expiresAt - currentTime;
       if (timeUntilExpiration <= 0) {

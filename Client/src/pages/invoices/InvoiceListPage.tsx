@@ -74,9 +74,9 @@ export const InvoiceListPage: React.FC = () => {
         limit: 15,
       });
       if (res.success && res.data) {
-        setInvoices(res.data.invoices);
-        setTotalCount(res.data.total);
-        setTotalPages(res.data.totalPages || 1);
+        setInvoices(Array.isArray(res.data.invoices) ? res.data.invoices : []);
+        setTotalCount(Number(res.data.total) || 0);
+        setTotalPages(Number(res.data.totalPages) || 1);
       }
     } catch {
       toast.error(t("invoices.failedToLoadInvoices", "Failed to load invoices"));

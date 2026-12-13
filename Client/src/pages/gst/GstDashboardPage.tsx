@@ -153,19 +153,19 @@ export default function GstDashboardPage() {
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                     <div className="p-3 rounded-xl bg-muted/40 border">
-                      <div className="text-lg font-bold tabular-nums">{data.invoiceStatusCounts.draft}</div>
+                      <div className="text-lg font-bold tabular-nums">{data.invoiceStatusCounts?.draft ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Draft Invoices</div>
                     </div>
                     <div className="p-3 rounded-xl bg-muted/40 border">
-                      <div className="text-lg font-bold tabular-nums">{data.invoiceStatusCounts.issued}</div>
+                      <div className="text-lg font-bold tabular-nums">{data.invoiceStatusCounts?.issued ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Issued</div>
                     </div>
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200">
-                      <div className="text-lg font-bold text-[#16A34A] tabular-nums">{data.reconciliationCounts.confirmed}</div>
+                      <div className="text-lg font-bold text-[#16A34A] tabular-nums">{data.reconciliationCounts?.confirmed ?? 0}</div>
                       <div className="text-xs text-muted-foreground">ITC Confirmed</div>
                     </div>
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200">
-                      <div className="text-lg font-bold text-amber-700 tabular-nums">{data.reconciliationCounts.missingIn2b}</div>
+                      <div className="text-lg font-bold text-amber-700 tabular-nums">{data.reconciliationCounts?.missingIn2b ?? 0}</div>
                       <div className="text-xs text-muted-foreground">Missing in 2B</div>
                     </div>
                   </div>

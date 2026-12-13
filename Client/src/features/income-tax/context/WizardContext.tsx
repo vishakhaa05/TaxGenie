@@ -84,7 +84,12 @@ export const WizardProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     try {
       const stored = sessionStorage.getItem(STORAGE_KEY);
       if (stored) {
-        return { ...DEFAULT_FORM_DATA, ...JSON.parse(stored) };
+        const parsed = JSON.parse(stored);
+        return {
+          ...DEFAULT_FORM_DATA,
+          ...parsed,
+          salaryAmount: parsed.salaryAmount ?? parsed.salaryIncome ?? 0,
+        };
       }
     } catch {
       // Fallback

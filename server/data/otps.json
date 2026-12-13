@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "_id": "6b1e807b707f08d08943e362",
+    "userId": "6b1e807b707f08d08943e361",
+    "email": "vishakhaagrawal0508@gmail.com",
+    "purpose": "verify_email",
+    "codeHash": "60e495a999b03480f72fc27787c82de7e04658363e4b0d199d471af72ce9d7f0",
+    "expiresAt": "2026-12-13T11:34:43.258Z",
+    "attempts": 3,
+    "lastSentAt": "2026-12-13T11:24:43.260Z",
+    "sendCountWindow": 1,
+    "windowStartTime": "2026-12-13T11:24:43.260Z"
+  }
+]

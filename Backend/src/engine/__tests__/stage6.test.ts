@@ -118,6 +118,12 @@ describe("Stage 6 Capital Gains, TDS & Comprehensive Reports Integration Tests",
     expect(syncRes.status).toBe(200);
     expect(syncRes.body.data.syncedTdsPaid).toBe(50000);
 
+    // Verify passportAuthenticateJwt routes accept httpOnly session cookies
+    const legacyRepRes = await request(app)
+      .get("/api/report/all")
+      .set("Cookie", userCookie);
+    expect(legacyRepRes.status).toBe(200);
+
     // Export CSV
     const csvRes = await request(app)
       .get("/api/reports/comprehensive?format=csv&taxYear=2026-27")

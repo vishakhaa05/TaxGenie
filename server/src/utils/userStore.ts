@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import UserModel from "../models/user.model";
 import ReportSettingModel, { ReportFrequencyEnum } from "../models/report-setting.model";
 import { calulateNextReportDate } from "./helper";
+import { getDataDir } from "./localStore";
 
 export interface StoredUser {
   id: string;
@@ -18,7 +19,7 @@ export interface StoredUser {
   comparePassword?: (candidate: string) => Promise<boolean>;
 }
 
-const DATA_DIR = path.join(__dirname, "../../data");
+const DATA_DIR = getDataDir();
 const USERS_FILE = path.join(DATA_DIR, "users.json");
 
 function ensureDataFile() {

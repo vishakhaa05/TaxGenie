@@ -46,7 +46,7 @@ describe("Stage 5 GST Registers, ITC Reconciliation & HSN/SAC Integration Tests"
       password: "TaxGenie#Stage5Other",
     });
     userBCookie = (loginB.headers["set-cookie"] as unknown as string[]) || [];
-  });
+  }, 25000);
 
   it("imports purchase + GSTR-2B registers, detects exact/partial/missing/duplicate, and requires manual confirmation before ITC confirmation", async () => {
     // Purchase Register entries

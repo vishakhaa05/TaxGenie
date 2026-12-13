@@ -2,12 +2,13 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { RootState } from "./store";
 
 const baseQuery = fetchBaseQuery({
-  baseUrl: import.meta.env.VITE_API_URL,
+  baseUrl: import.meta.env.VITE_API_URL || "http://localhost:8000/api",
   credentials: "include",
   prepareHeaders: (headers, { getState }) => {
     headers.set("x-requested-with", "XMLHttpRequest");
+    headers.set("x-taxgenie-csrf", "1");
     const auth = (getState() as RootState).auth;
-    if (auth?.accessToken) {
+    if (auth?.accessToken && auth.accessToken !== "cookie_managed") {
       headers.set("Authorization", `Bearer ${auth.accessToken}`);
     }
     return headers;

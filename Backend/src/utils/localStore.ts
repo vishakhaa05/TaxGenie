@@ -23,7 +23,11 @@ export function getDataDir(): string {
     const workerId = process.env.VITEST_WORKER_ID || process.env.VITEST_POOL_ID || String(process.pid);
     return path.join(os.tmpdir(), "taxgenie-test-data", `worker-${workerId}`);
   }
-  return path.join(__dirname, "../../data");
+  const candidate = path.join(__dirname, "../../data");
+  if (__dirname.includes(`${path.sep}dist${path.sep}`)) {
+    return path.join(__dirname, "../../../data");
+  }
+  return candidate;
 }
 
 const DATA_DIR = getDataDir();

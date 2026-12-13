@@ -57,9 +57,9 @@ export default function GstRegistersPage() {
         fetchGstRegisters("purchase"),
         fetchGstRegisters("gstr2b"),
       ]);
-      setSales(sRows);
-      setPurchases(pRows);
-      setGstr2b(gRows);
+      setSales(Array.isArray(sRows) ? sRows : []);
+      setPurchases(Array.isArray(pRows) ? pRows : []);
+      setGstr2b(Array.isArray(gRows) ? gRows : []);
     } catch (err: any) {
       toast.error(err?.message || "Sign in to access your GST registers");
     } finally {

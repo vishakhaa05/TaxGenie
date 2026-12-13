@@ -131,5 +131,24 @@
     "riskAppetite": "MODERATE",
     "createdAt": "2026-10-25T09:44:48.804Z",
     "updatedAt": "2026-10-25T09:44:48.837Z"
+  },
+  {
+    "_id": "6b1e807b707f08d08943e361",
+    "id": "6b1e807b707f08d08943e361",
+    "name": "Vishakha Agrawal",
+    "email": "vishakhaagrawal0508@gmail.com",
+    "password": "$2b$12$Zgu5UBStT70a1bgcthXesuvZoVoUEbiroadoAwJGbCol6sVyiKEHW",
+    "isEmailVerified": false,
+    "language": "en",
+    "theme": "system",
+    "defaultState": "27",
+    "ageGroup": "general",
+    "failedLoginCount": 0,
+    "lockUntil": null,
+    "profilePicture": null,
+    "mode": "PERSONAL",
+    "riskAppetite": "MODERATE",
+    "createdAt": "2026-12-13T11:24:43.203Z",
+    "updatedAt": "2026-12-13T11:24:43.203Z"
   }
 ]

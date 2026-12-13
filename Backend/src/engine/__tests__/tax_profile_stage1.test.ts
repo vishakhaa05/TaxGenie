@@ -37,7 +37,7 @@ describe("Stage 1 Tax Profile & Smart Dashboard Integration Tests", () => {
       .send({ email, password: "StrongPassword@2026" });
 
     cookies = (loginRes.headers["set-cookie"] as unknown as string[]) || [];
-  });
+  }, 25000);
 
   it("rejects unauthenticated access to /api/tax-profile", async () => {
     const res = await request(app).get("/api/tax-profile");

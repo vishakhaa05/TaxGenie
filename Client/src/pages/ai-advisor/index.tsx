@@ -240,7 +240,7 @@ export default function AiAdvisor() {
   const [createConversation] = useCreateConversationMutation();
   const [triggerGetConversation] = useLazyGetConversationQuery();
   const [deleteConversation] = useDeleteConversationMutation();
-  const conversations = conversationsRes?.data || [];
+  const conversations = Array.isArray(conversationsRes?.data) ? conversationsRes.data : [];
 
   // Savings Advisor Inputs
   const [monthlyIncome, setMonthlyIncome] = useState<number>(100000);
@@ -255,7 +255,9 @@ export default function AiAdvisor() {
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (typeof chatBottomRef.current?.scrollIntoView === "function") {
+      chatBottomRef.current.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, isAsking]);
 
   const handleSendMessage = async (customText?: string) => {

@@ -11,10 +11,22 @@ import { findByIdUserService } from "../services/user.service";
     userId: string;
   }
   
+  const cookieOrBearerExtractor = (req: any) => {
+    const authHeader = req?.headers?.authorization;
+    if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+      const token = authHeader.slice(7).trim();
+      if (token && token !== "cookie_managed") {
+        return token;
+      }
+    }
+    if (req?.cookies?.accessToken) return req.cookies.accessToken;
+    if (req?.cookies?.access_token) return req.cookies.access_token;
+    return null;
+  };
+
   const options: StrategyOptions = {
-    jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+    jwtFromRequest: cookieOrBearerExtractor,
     secretOrKey: Env.JWT_SECRET,
-    audience: ["user"],
     algorithms: ["HS256"],
   };
   

@@ -66,7 +66,7 @@ export default function TaxOptimizer() {
         hraExemption,
         homeLoanInterest,
       }).unwrap();
-      if (res.success) {
+      if (res.success && Array.isArray(res.data?.scenarios)) {
         setSimulation(res.data);
       }
     } catch (err: any) {
@@ -183,7 +183,7 @@ export default function TaxOptimizer() {
                   {formatINR(simulation.optimizedBestTax)}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Optimal post-sim: {simulation.bestRegimeAfterOptimization.toUpperCase()}
+                  Optimal post-sim: {(simulation.bestRegimeAfterOptimization || "new").toUpperCase()}
                 </div>
               </CardContent>
             </Card>
@@ -195,7 +195,7 @@ export default function TaxOptimizer() {
                   {formatINR(simulation.maxPotentialSavings)}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  {simulation.recommendations.length} eligible lever(s) analyzed
+                  {(simulation.recommendations || []).length} eligible lever(s) analyzed
                 </div>
               </CardContent>
             </Card>
@@ -401,7 +401,7 @@ export default function TaxOptimizer() {
                         </tr>
                       </thead>
                       <tbody>
-                        {simulation.scenarios.map((row) => (
+                        {(simulation.scenarios || []).map((row) => (
                           <tr key={row.id} className="border-b border-border/40 last:border-0">
                             <td className="py-3 pr-3">
                               <div className="font-semibold text-foreground">{row.label}</div>
@@ -443,7 +443,7 @@ export default function TaxOptimizer() {
                 </Badge>
               </div>
 
-              {simulation?.recommendations.length === 0 ? (
+              {(simulation?.recommendations || []).length === 0 ? (
                 <Card className="border-border/80">
                   <CardContent className="p-6 text-center text-sm text-muted-foreground">
                     <CheckCircle2 className="w-8 h-8 text-[#16A34A] mx-auto mb-2" />
@@ -451,7 +451,7 @@ export default function TaxOptimizer() {
                   </CardContent>
                 </Card>
               ) : (
-                simulation?.recommendations.map((rec) => (
+                (simulation?.recommendations || []).map((rec) => (
                   <Card key={rec.id} className="border-border/80 shadow-xs">
                     <CardContent className="p-5 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">

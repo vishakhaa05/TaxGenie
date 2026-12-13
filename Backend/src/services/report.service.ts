@@ -25,6 +25,19 @@ export const getAllReportsService = async (
   const { pageSize, pageNumber } = pagination;
   const skip = (pageNumber - 1) * pageSize;
 
+  if (mongoose.connection.readyState !== 1) {
+    return {
+      reports: [],
+      pagination: {
+        pageSize,
+        pageNumber,
+        totalCount: 0,
+        totalPages: 0,
+        skip,
+      },
+    };
+  }
+
   const [reports, totalCount] = await Promise.all([
     ReportModel.find(query).skip(skip).limit(pageSize).sort({ createdAt: -1 }),
     ReportModel.countDocuments(query),
@@ -50,6 +63,10 @@ export const updateReportSettingService = async (
 ) => {
   const { isEnabled } = body;
   let nextReportDate: Date | null = null;
+
+  if (mongoose.connection.readyState !== 1) {
+    return;
+  }
 
   const existingReportSetting = await ReportSettingModel.findOne({
     userId,
@@ -87,6 +104,10 @@ export const generateReportService = async (
   fromDate: Date,
   toDate: Date
 ) => {
+  if (mongoose.connection.readyState !== 1) {
+    return null;
+  }
+
   const results = await TransactionModel.aggregate([
     {
       $match: {
