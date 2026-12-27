@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Provider } from "react-redux";
 import { store } from "@/app/store";
 import { ThemeProvider } from "@/context/theme-provider";
@@ -15,6 +15,18 @@ import ProtectedRoute from "@/auth/ProtectedRoute";
 const mockGetToken = vi.fn(async () => "mock_clerk_session_jwt");
 const mockSignOut = vi.fn(async () => {});
 const mockOpenUserProfile = vi.fn();
+const mockClerkUserObj = {
+  id: "user_clerk_999",
+  fullName: "Priya Verma",
+  firstName: "Priya",
+  primaryEmailAddress: { emailAddress: "priya@example.com" },
+  imageUrl: "https://img.clerk.com/priya.png",
+};
+const mockClerkApi = {
+  openSignIn: vi.fn(),
+  openSignUp: vi.fn(),
+  openUserProfile: mockOpenUserProfile,
+};
 let mockIsSignedIn = true;
 
 vi.mock("@clerk/react", () => ({
@@ -35,21 +47,9 @@ vi.mock("@clerk/react", () => ({
     signOut: mockSignOut,
   }),
   useUser: () => ({
-    user: mockIsSignedIn
-      ? {
-          id: "user_clerk_999",
-          fullName: "Priya Verma",
-          firstName: "Priya",
-          primaryEmailAddress: { emailAddress: "priya@example.com" },
-          imageUrl: "https://img.clerk.com/priya.png",
-        }
-      : null,
+    user: mockIsSignedIn ? mockClerkUserObj : null,
   }),
-  useClerk: () => ({
-    openSignIn: vi.fn(),
-    openSignUp: vi.fn(),
-    openUserProfile: mockOpenUserProfile,
-  }),
+  useClerk: () => mockClerkApi,
 }));
 
 const AuthProbe: React.FC = () => {
@@ -142,7 +142,12 @@ describe("Clerk Authentication UI & Session Bridge (@clerk/react)", () => {
         <ThemeProvider>
           <MemoryRouter initialEntries={["/settings"]}>
             <AuthProvider>
-              <ProtectedRoute />
+              <Routes>
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/settings" element={<div data-testid="protected-content">Secret</div>} />
+                </Route>
+                <Route path="/login" element={<div data-testid="login-redirect">Login Page</div>} />
+              </Routes>
             </AuthProvider>
           </MemoryRouter>
         </ThemeProvider>
@@ -150,7 +155,8 @@ describe("Clerk Authentication UI & Session Bridge (@clerk/react)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.queryByText("loading")).not.toBeInTheDocument();
+      expect(screen.getByTestId("login-redirect")).toBeInTheDocument();
+      expect(screen.queryByTestId("protected-content")).not.toBeInTheDocument();
     });
   });
 });

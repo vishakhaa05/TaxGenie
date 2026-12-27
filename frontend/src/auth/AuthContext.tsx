@@ -151,6 +151,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => setClerkTokenGetter(null);
   }, [getToken]);
 
+  const clerkUserId = clerkUser?.id || "";
+  const clerkFullName = clerkUser?.fullName || clerkUser?.firstName || "TaxGenie User";
+  const clerkPrimaryEmail = clerkUser?.primaryEmailAddress?.emailAddress || "";
+  const clerkImageUrl = clerkUser?.imageUrl || null;
+
   const syncClerkUserWithBackend = useCallback(async () => {
     if (!isLoaded) {
       setIsLoading(true);
@@ -169,17 +174,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const backendUser = res?.data?.user as Record<string, unknown> | undefined;
       if (backendUser) {
         const enriched: AuthUser = {
-          id: String(backendUser.id || backendUser._id || clerkUser?.id || ""),
+          id: String(backendUser.id || backendUser._id || clerkUserId),
           _id: String(backendUser._id || backendUser.id || ""),
-          clerkUserId: String(backendUser.clerkUserId || clerkUser?.id || ""),
-          name: String(backendUser.name || clerkUser?.fullName || "TaxGenie User"),
-          email: String(
-            backendUser.email || clerkUser?.primaryEmailAddress?.emailAddress || ""
-          ),
+          clerkUserId: String(backendUser.clerkUserId || clerkUserId),
+          name: String(backendUser.name || clerkFullName),
+          email: String(backendUser.email || clerkPrimaryEmail),
           isEmailVerified: Boolean(backendUser.isEmailVerified ?? true),
           isClerkManaged: true,
           profilePicture:
-            (backendUser.profilePicture as string | null) || clerkUser?.imageUrl || null,
+            (backendUser.profilePicture as string | null) || clerkImageUrl,
           language: backendUser.language as "en" | "hi" | undefined,
           theme: backendUser.theme as "light" | "dark" | "system" | undefined,
           defaultState: backendUser.defaultState as string | undefined,
@@ -190,15 +193,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await processPendingSave();
       }
     } catch {
-      if (clerkUser) {
+      if (clerkUserId) {
         const fallbackUser: AuthUser = {
-          id: clerkUser.id,
-          clerkUserId: clerkUser.id,
-          name: clerkUser.fullName || clerkUser.firstName || "TaxGenie User",
-          email: clerkUser.primaryEmailAddress?.emailAddress || "",
+          id: clerkUserId,
+          clerkUserId,
+          name: clerkFullName,
+          email: clerkPrimaryEmail,
           isEmailVerified: true,
           isClerkManaged: true,
-          profilePicture: clerkUser.imageUrl || null,
+          profilePicture: clerkImageUrl,
         };
         setUser(fallbackUser);
       } else {
@@ -207,7 +210,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false);
     }
-  }, [isLoaded, isSignedIn, clerkUser, syncUserPreferences, processPendingSave]);
+  }, [isLoaded, isSignedIn, clerkUserId, clerkFullName, clerkPrimaryEmail, clerkImageUrl, syncUserPreferences, processPendingSave]);
 
   useEffect(() => {
     syncClerkUserWithBackend();
